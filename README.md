@@ -59,6 +59,9 @@ flowchart LR
   matches the suggested artist (case, accents and `feat.`/`&`/`,` credits are normalized),
   and returns an editable draft without writing to Spotify. The response marks every
   suggestion `matched`, `not_found` or `search_failed` and includes `match_rate`.
+  Retry a temporary search failure without regenerating the other songs. For a song
+  that was not found, request AI alternatives separately and choose one explicitly;
+  existing edits are retained and no alternative is inserted automatically.
 - **Review:** `POST /api/search-tracks` supplies replacement choices. The explicit
   save action sends the edited name and ordered track IDs to `POST /api/create-playlist`.
 

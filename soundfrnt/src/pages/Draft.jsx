@@ -4,6 +4,7 @@ import { ListMusic, Search, Trash2 } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
+import AiRecovery from '@/components/AiRecovery'
 import api from '@/services/api'
 import { removeTrack, replaceTrack, swapCandidate } from '@/lib/draft'
 import { matchHeadline, summarizeMatches } from '@/lib/matchSummary'
@@ -23,7 +24,8 @@ export default function Draft() {
   const matches = summarizeMatches(draft.songs)
 
   function updateTracks(tracks) {
-    setDraft({ ...draft, tracks })
+    const removed = draft.tracks.filter((track) => !tracks.some((item) => item.id === track.id)).map((track) => track.id)
+    setDraft({ ...draft, tracks, excludedIds: [...new Set([...(draft.excludedIds || []), ...removed])] })
   }
 
   async function search(event) {
@@ -61,7 +63,7 @@ export default function Draft() {
       <label className="mt-8 block text-body-sm font-medium text-text-1" htmlFor="draft-name">Playlist name</label>
       <input id="draft-name" value={draft.playlist_name} maxLength={200} onChange={(event) => setDraft({ ...draft, playlist_name: event.target.value })} className="mt-2 w-full rounded-md border border-line bg-surface-2 px-4 py-3 text-body text-text-1" />
       {matches && <p className="mt-4 text-body-sm text-text-2">{matchHeadline(matches)}. Matching results describe the original suggestions.</p>}
-      {matches?.missing.length > 0 && <ul className="mt-2 space-y-1 text-caption text-text-3">{matches.missing.map((song, index) => <li key={`${song.title}-${index}`}>{song.title} · {song.artist} — {song.reason}</li>)}</ul>}
+      {matches?.missing.length > 0 && <AiRecovery draft={draft} />}
       {draft.unavailableIds?.length > 0 && <p className="mt-4 text-body-sm text-text-3">{draft.unavailableIds.length} indexed tracks were unavailable on Spotify and left out.</p>}
       {draft.targetFeatures && <details className="mt-4 text-body-sm text-text-2"><summary className="cursor-pointer">Your requested targets</summary><p className="mt-2 text-caption text-text-3">Nearest matches are selected across all dimensions; individual tracks may differ. The indexed catalog ends December 18, 2020.</p><ul className="mt-2 space-y-1">{Object.entries(draft.targetFeatures).map(([key, value]) => <li key={key} className="capitalize">{key}: {formatTarget(key, value)}</li>)}</ul></details>}
       <Card className="mt-6 p-4 sm:p-5">

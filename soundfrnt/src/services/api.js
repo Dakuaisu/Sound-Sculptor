@@ -44,6 +44,9 @@ export const api = {
     }),
 
   // AI generation
+  retryAiSearch: (songs) =>
+    request('/ai/retry', { method: 'POST', body: JSON.stringify({ songs }) }),
+
   generateAiPlaylist: (prompt) =>
     request('/ai/generate', {
       method: 'POST',

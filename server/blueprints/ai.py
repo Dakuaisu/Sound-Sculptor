@@ -107,6 +107,15 @@ def _songs_from_payload(payload) -> list[dict]:
     ]
 
 
+@ai_bp.route('/retry', methods=['POST'])
+@limiter.limit(lambda: current_app.config['AI_RATE_LIMIT'])
+def retry_search():
+    songs = _songs_from_payload(request.get_json(silent=True))
+    if not songs or len(songs) > 30 or any(len(s['title']) > 200 or len(s['artist']) > 200 for s in songs):
+        return {'error': 'Provide between 1 and 30 valid songs'}, 400
+    return {'songs': _match_songs(get_spotify_client(), songs)}
+
+
 @ai_bp.route('/generate', methods=['POST'])
 @limiter.limit(lambda: current_app.config['AI_RATE_LIMIT'])
 def generate():
