@@ -1,0 +1,88 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ListMusic, Search, Trash2 } from 'lucide-react'
+import Button from '@/components/ui/Button'
+import Card from '@/components/ui/Card'
+import EmptyState from '@/components/ui/EmptyState'
+import api from '@/services/api'
+import { removeTrack, replaceTrack } from '@/lib/draft'
+import { matchHeadline, summarizeMatches } from '@/lib/matchSummary'
+import useStore from '@/stores/useStore'
+
+export default function Draft() {
+  const navigate = useNavigate()
+  const { draft, setDraft, setPlaylist, setError } = useStore()
+  const [replacing, setReplacing] = useState(null)
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState([])
+  const [busy, setBusy] = useState(false)
+
+  if (!draft) return <EmptyState icon={ListMusic} title="No draft yet" description="Create a draft to review it here." action={<Button onClick={() => navigate('/choice')}>Get started</Button>} />
+
+  const matches = summarizeMatches(draft.songs)
+
+  function updateTracks(tracks) {
+    setDraft({ ...draft, tracks })
+  }
+
+  async function search(event) {
+    event.preventDefault()
+    if (!query.trim()) return
+    setBusy(true)
+    try {
+      const response = await api.searchTracks(query)
+      setResults(response.tracks)
+    } catch (error) {
+      setError(error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function save() {
+    if (!draft.tracks.length || !draft.playlist_name.trim()) return
+    setBusy(true)
+    try {
+      const playlist = await api.createPlaylist(draft.tracks.map((track) => track.id), draft.playlist_name.trim())
+      setPlaylist({ ...draft, ...playlist, playlist_name: draft.playlist_name.trim(), total_matched: draft.tracks.length })
+      navigate('/finished')
+    } catch (error) {
+      setError(error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
+      <h1 className="text-h1 text-text-1">Review your draft</h1>
+      <p className="mt-2 text-body text-text-3">Nothing is saved to Spotify until you choose Save playlist.</p>
+      <label className="mt-8 block text-body-sm font-medium text-text-1" htmlFor="draft-name">Playlist name</label>
+      <input id="draft-name" value={draft.playlist_name} maxLength={200} onChange={(event) => setDraft({ ...draft, playlist_name: event.target.value })} className="mt-2 w-full rounded-md border border-line bg-surface-2 px-4 py-3 text-body text-text-1" />
+      {matches && <p className="mt-4 text-body-sm text-text-2">{matchHeadline(matches)}. Matching results describe the original suggestions.</p>}
+      {matches?.missing.length > 0 && <ul className="mt-2 space-y-1 text-caption text-text-3">{matches.missing.map((song, index) => <li key={`${song.title}-${index}`}>{song.title} · {song.artist} — {song.reason}</li>)}</ul>}
+      {draft.unavailableIds?.length > 0 && <p className="mt-4 text-body-sm text-text-3">{draft.unavailableIds.length} indexed tracks were unavailable on Spotify and left out.</p>}
+      <Card className="mt-6 p-4 sm:p-5">
+        {draft.tracks.length === 0 && <p className="text-body-sm text-text-3">No tracks are available in this draft.</p>}
+        <ol className="space-y-4">
+          {draft.tracks.map((track, index) => (
+            <li key={track.id} className="border-b border-line pb-4 last:border-0 last:pb-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="tnum text-caption text-text-3">{index + 1}</span>
+                <div className="min-w-0 flex-1"><p className="break-words text-body-sm font-medium text-text-1">{track.name}</p><p className="text-caption text-text-3">{track.artist}</p></div>
+                <Button size="sm" variant="secondary" onClick={() => { setReplacing(track.id); setQuery(`${track.name} ${track.artist}`); setResults([]) }}>Replace <span className="sr-only">{track.name}</span></Button>
+                <Button size="sm" variant="ghost" onClick={() => updateTracks(removeTrack(draft.tracks, track.id))} aria-label={`Remove ${track.name}`}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+              {replacing === track.id && <div className="mt-4">
+                <form onSubmit={search} className="flex gap-2"><input aria-label={`Search replacement for ${track.name}`} value={query} maxLength={200} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 py-2 text-body-sm text-text-1" /><Button size="sm" type="submit" loading={busy}><Search className="h-4 w-4" /> Search</Button></form>
+                <ul className="mt-2 space-y-2">{results.map((result) => <li key={result.id}><Button size="sm" variant="ghost" disabled={draft.tracks.some((item) => item.id === result.id)} onClick={() => { updateTracks(replaceTrack(draft.tracks, track.id, result)); setReplacing(null) }}>{result.name} · {result.artist}</Button></li>)}</ul>
+                <Button size="sm" variant="ghost" onClick={() => setReplacing(null)}>Cancel replacement</Button>
+              </div>}
+            </li>
+          ))}
+        </ol>
+      </Card>
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3"><Button variant="ghost" onClick={() => navigate(draft.source === 'ai' ? '/create/ai' : '/create/sliders')}>Back</Button><Button onClick={save} loading={busy} disabled={!draft.tracks.length || !draft.playlist_name.trim()}>Save playlist to Spotify</Button></div>
+    </div>
+  )
+}

@@ -50,6 +50,46 @@ def predict():
     return jsonify({'recommended_song_ids': song_ids})
 
 
+def _track_details(track):
+    return {
+        'id': track['id'],
+        'name': track['name'],
+        'artist': ', '.join(artist['name'] for artist in track['artists']),
+    }
+
+
+@playlist_bp.route('/tracks', methods=['POST'])
+def track_details():
+    data = request.get_json(silent=True) or {}
+    ids = data.get('track_ids')
+    if not isinstance(ids, list) or not ids or len(ids) > MAX_TRACKS:
+        return {'error': 'track_ids must be a non-empty list'}, 400
+    if not all(isinstance(track_id, str) and track_id for track_id in ids):
+        return {'error': 'track_ids must contain only non-empty strings'}, 400
+    sp = get_spotify_client()
+    tracks, unavailable = [], []
+    for start in range(0, len(ids), 50):
+        batch = ids[start:start + 50]
+        found = sp.tracks(batch)['tracks']
+        for track_id, track in zip(batch, found):
+            if track:
+                tracks.append(_track_details(track))
+            else:
+                unavailable.append(track_id)
+    return {'tracks': tracks, 'unavailable_ids': unavailable}
+
+
+@playlist_bp.route('/search-tracks', methods=['POST'])
+def search_tracks():
+    data = request.get_json(silent=True) or {}
+    query = data.get('query')
+    if not isinstance(query, str) or not query.strip() or len(query) > 200:
+        return {'error': 'A search query of up to 200 characters is required'}, 400
+    sp = get_spotify_client()
+    found = sp.search(q=query.strip(), type='track', limit=10)
+    return {'tracks': [_track_details(track) for track in found['tracks']['items']]}
+
+
 @playlist_bp.route('/create-playlist', methods=['POST'])
 def create_playlist():
     """Create a Spotify playlist from a validated list of track IDs."""

@@ -31,6 +31,12 @@ export const api = {
       body: JSON.stringify(features),
     }),
 
+  getTracks: (trackIds) =>
+    request('/tracks', { method: 'POST', body: JSON.stringify({ track_ids: trackIds }) }),
+
+  searchTracks: (query) =>
+    request('/search-tracks', { method: 'POST', body: JSON.stringify({ query }) }),
+
   createPlaylist: (trackIds, name = 'Sound Sculptor Playlist') =>
     request('/create-playlist', {
       method: 'POST',

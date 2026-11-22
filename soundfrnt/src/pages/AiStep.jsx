@@ -27,12 +27,12 @@ const STAGES = [
   'Reading your prompt…',
   'Composing a tracklist…',
   'Finding the songs on Spotify…',
-  'Building your playlist…',
+  'Preparing your draft…',
 ]
 
 export default function AiStep() {
   const navigate = useNavigate()
-  const { setPlaylist, setError } = useStore()
+  const { setDraft, setError } = useStore()
   const [prompt, setPrompt] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -49,8 +49,8 @@ export default function AiStep() {
     setSubmitting(true)
     try {
       const result = await api.generateAiPlaylist(value)
-      setPlaylist({ ...result, source: 'ai' })
-      navigate('/finished')
+      setDraft({ ...result, source: 'ai' })
+      navigate('/draft')
     } catch (err) {
       setError(err.message)
       setSubmitting(false)
@@ -105,7 +105,7 @@ export default function AiStep() {
           <div className="flex items-center justify-between gap-3 px-2 pb-1">
             <span className="tnum text-caption text-text-3">{prompt.length}/500</span>
             <Button onClick={handleSubmit} disabled={!prompt.trim()}>
-              Create playlist <ArrowRight className="h-4 w-4" />
+              Generate draft <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         </motion.div>

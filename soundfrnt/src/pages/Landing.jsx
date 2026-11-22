@@ -116,8 +116,8 @@ const FEATURES = [
   },
   {
     icon: ListMusic,
-    title: 'Straight to Spotify',
-    body: 'Preview the full playlist inline. It is already in your Spotify account as a private playlist. No copy-paste, no friction.',
+    title: 'Your draft, your call',
+    body: 'Review and edit your tracklist before choosing to save it as a private Spotify playlist.',
   },
 ]
 

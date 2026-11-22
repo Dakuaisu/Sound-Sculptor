@@ -38,7 +38,7 @@ export default function Finished() {
   const name = playlist.playlist_name || 'Your Sound Sculptor Playlist'
   const cover = COVERS[(name.length || 0) % COVERS.length]
   const embedUrl = `https://open.spotify.com/embed/playlist/${playlist.playlist_id}?theme=0`
-  const tracks = playlist.source === 'ai' && Array.isArray(playlist.tracks) ? playlist.tracks : null
+  const tracks = Array.isArray(playlist.tracks) ? playlist.tracks : null
   const matches = playlist.source === 'ai' ? summarizeMatches(playlist.songs) : null
 
   async function handleShare() {

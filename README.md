@@ -16,9 +16,11 @@ Turn a mood, seven audio sliders, or a sentence into a private playlist in your 
 
 1. **Sculpt It Yourself** — Pick your mood, fine-tune audio sliders (danceability, energy, acousticness, instrumentalness, loudness, tempo, liveness), and get the closest matches from a nearest-neighbour index of 1.2M tracks. KNN doesn't learn anything: the seven audio features of every track are standardized (zero mean, unit variance, so no feature dominates the distance) and indexed. Your slider settings become a point in that space, and the nearest tracks by Euclidean distance form the playlist.
 
-2. **AI Generated** — Describe what you want in plain text ("chill vibes for a rainy afternoon"). The OpenAI model named in `OPENAI_MODEL` (required, no default; it must support strict `json_schema` structured outputs) returns `{playlist_name, songs: [{title, artist}]}`. Each song is searched on Spotify with `track:`/`artist:` filters and kept only if a credited artist matches. Invented songs are dropped, never swapped for something else. The Finished page says how many suggestions were found (e.g. "17 of 20 suggested songs found on Spotify") and, in a collapsible list, shows the rest with the reason: not found, or the Spotify search failed.
+2. **AI Generated** — Describe what you want in plain text ("chill vibes for a rainy afternoon"). The OpenAI model named in `OPENAI_MODEL` (required, no default; it must support strict `json_schema` structured outputs) returns `{playlist_name, songs: [{title, artist}]}`. Each song is searched on Spotify with `track:`/`artist:` filters and kept only if a credited artist matches. Unmatched suggestions are shown with their reason instead of being silently swapped.
 
-Both flows create a private playlist in your Spotify account.
+Both flows produce an editable draft first. Rename the playlist, remove a track, or
+search for and explicitly select a replacement. Only **Save playlist to Spotify**
+creates a private playlist in your account.
 
 ## How it works
 
@@ -32,19 +34,23 @@ flowchart LR
     A -- no --> X["not_found<br/>(dropped)"]
     Q -- error --> F["search_failed<br/>(dropped)"]
   end
-  K -- "nearest PREDICT_N (20)" --> PL[Private Spotify playlist]
-  A -- yes --> PL
+  K -- "nearest PREDICT_N (20)" --> D[Editable draft]
+  A -- yes --> D
+  D -- "explicit save" --> PL[Private Spotify playlist]
 ```
 
 - **Sliders:** the browser maps each 0–100 slider onto that feature's range in the dataset
   and sends the values to `POST /api/predict`. The server standardizes them with the
   same scaler the index was built with and returns the `PREDICT_N` (default 20) nearest
-  track IDs; `POST /api/create-playlist` saves them.
+  track IDs. `POST /api/tracks` resolves their Spotify metadata for the draft;
+  unavailable tracks are reported and left out.
 - **AI:** `POST /api/ai/generate` asks the model for 10–30 songs under a strict JSON
   schema, looks each one up on Spotify, keeps a hit only if one of its credited artists
   matches the suggested artist (case, accents and `feat.`/`&`/`,` credits are normalized),
-  and creates the playlist from the matches. The response marks every suggestion
-  `matched`, `not_found` or `search_failed` and includes the overall `match_rate`.
+  and returns an editable draft without writing to Spotify. The response marks every
+  suggestion `matched`, `not_found` or `search_failed` and includes `match_rate`.
+- **Review:** `POST /api/search-tracks` supplies replacement choices. The explicit
+  save action sends the edited name and ordered track IDs to `POST /api/create-playlist`.
 
 ## Tech Stack
 

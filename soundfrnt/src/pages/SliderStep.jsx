@@ -31,11 +31,11 @@ const MOOD_PRESET = {
   Reflective: { danceability: 38, energy: 35, loudness: 38, acousticness: 65, instrumentalness: 50, tempo: 45, liveness: 28 },
 }
 
-const STAGES = ['Reading your settings…', 'Matching the model…', 'Selecting tracks…', 'Building your playlist…']
+const STAGES = ['Reading your settings…', 'Searching the index…', 'Selecting tracks…', 'Preparing your draft…']
 
 export default function SliderStep() {
   const navigate = useNavigate()
-  const { sliders, setSlider, selectedMoods, setPlaylist, setError } = useStore()
+  const { sliders, setSlider, selectedMoods, setDraft, setError } = useStore()
   const [submitting, setSubmitting] = useState(false)
 
   const radarValues = SLIDER_CONFIG.map((c) => ({ label: c.label, value: sliders[c.key] }))
@@ -68,9 +68,9 @@ export default function SliderStep() {
 
       const moodPart = selectedMoods.slice(0, 2).join(' & ')
       const name = moodPart ? `${moodPart} Sculpt` : 'Sound Sculptor Mix'
-      const playlist = await api.createPlaylist(songIds, name)
-      setPlaylist({ ...playlist, playlist_name: name, source: 'manual', total_matched: songIds.length })
-      navigate('/finished')
+      const { tracks, unavailable_ids: unavailableIds } = await api.getTracks(songIds)
+      setDraft({ playlist_name: name, source: 'manual', tracks, unavailableIds })
+      navigate('/draft')
     } catch (err) {
       setError(err.message)
       setSubmitting(false)
@@ -78,7 +78,7 @@ export default function SliderStep() {
   }
 
   if (submitting) {
-    return <GenerationLoader title="Creating your playlist" stages={STAGES} />
+    return <GenerationLoader title="Preparing your draft" stages={STAGES} />
   }
 
   return (
@@ -91,7 +91,7 @@ export default function SliderStep() {
           <Button variant="ghost" onClick={() => navigate('/create/mood')}>
             <ArrowLeft className="h-4 w-4" /> Back
           </Button>
-          <Button onClick={handleSubmit}>Generate playlist</Button>
+          <Button onClick={handleSubmit}>Generate draft</Button>
         </>
       }
     >

@@ -9,7 +9,7 @@ from flask_limiter.util import get_remote_address
 from openai import OpenAI, OpenAIError
 from spotipy.exceptions import SpotifyException
 
-from server.services.spotify import get_spotify_client, create_playlist_with_tracks
+from server.services.spotify import get_spotify_client
 
 logger = logging.getLogger(__name__)
 
@@ -178,17 +178,8 @@ def generate():
     matched_songs = sum(e['status'] == 'matched' for e in statuses)
     match_summary = {'songs': statuses, 'match_rate': round(matched_songs / len(statuses), 3)}
 
-    if not matched_tracks:
-        return {'error': 'None of the suggested songs were found on Spotify', **match_summary}, 404
-    track_ids = [t['id'] for t in matched_tracks]
-
-    # --- Create the playlist (chunked) ---
-    playlist = create_playlist_with_tracks(sp, playlist_name, track_ids)
-
     result = {
-        'playlist_id': playlist['id'],
         'playlist_name': playlist_name,
-        'external_url': playlist['external_urls'].get('spotify', ''),
         'tracks': matched_tracks,
         'total_matched': len(matched_tracks),
         'total_requested': len(songs),

@@ -53,7 +53,7 @@ def fakes(app, monkeypatch):
 
     monkeypatch.setattr(ai, 'OpenAI', FakeOpenAI)
     monkeypatch.setattr(ai, 'get_spotify_client', lambda: sp)
-    monkeypatch.setattr(ai, 'create_playlist_with_tracks', fake_create)
+    monkeypatch.setattr(ai, 'create_playlist_with_tracks', fake_create, raising=False)
     state.sp = sp
     return state
 
@@ -66,7 +66,8 @@ def test_rejects_top_hit_by_a_different_artist(client, fakes):
     }
     resp = client.post('/api/ai/generate', json={'prompt': 'x'})
     assert resp.status_code == 200
-    assert fakes.create_calls == [['real']]
+    assert fakes.create_calls == []
+    assert [track['id'] for track in resp.get_json()['tracks']] == ['real']
     assert resp.get_json()['total_matched'] == 1
 
 
@@ -74,13 +75,13 @@ def test_artist_match_ignores_case_and_accents(client, fakes):
     fakes.llm_text = _llm(('Halo', 'beyonce'))
     fakes.search_results = {_q('Halo', 'beyonce'): [_track('h', 'Halo', 'Beyoncé')]}
     assert client.post('/api/ai/generate', json={'prompt': 'x'}).status_code == 200
-    assert fakes.create_calls == [['h']]
+    assert fakes.create_calls == []
 
 
-def test_no_verified_matches_returns_404_without_creating_playlist(client, fakes):
+def test_no_verified_matches_returns_empty_draft_without_creating_playlist(client, fakes):
     fakes.llm_text = _llm(('Ghost Song', 'Nobody Real'))
     fakes.search_results = {_q('Ghost Song', 'Nobody Real'): [_track('x', 'Ghost', 'Other')]}
-    assert client.post('/api/ai/generate', json={'prompt': 'x'}).status_code == 404
+    assert client.post('/api/ai/generate', json={'prompt': 'x'}).status_code == 200
     assert fakes.create_calls == []
 
 
@@ -132,7 +133,8 @@ def test_same_track_suggested_twice_is_listed_once(client, fakes):
     fakes.llm_text = _llm(('Clocks', 'Coldplay'), ('Clocks', 'Coldplay'))
     fakes.search_results = {_q('Clocks', 'Coldplay'): [_track('c', 'Clocks', 'Coldplay')]}
     body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
-    assert fakes.create_calls == [['c']]
+    assert fakes.create_calls == []
+    assert [track['id'] for track in body['tracks']] == ['c']
     assert body['total_matched'] == 1
 
 
@@ -166,13 +168,13 @@ def test_reports_per_song_status_and_match_rate(client, fakes):
         ('Clocks', 'matched'), ('Invented Tune', 'not_found'), ('Halo', 'search_failed')]
     assert body['songs'][1]['track'] is None
     assert body['match_rate'] == 0.333
-    assert fakes.create_calls == [['c']]
+    assert fakes.create_calls == []
 
 
-def test_404_still_reports_which_songs_were_not_found(client, fakes):
+def test_empty_draft_reports_which_songs_were_not_found(client, fakes):
     fakes.llm_text = _llm(('Ghost Song', 'Nobody Real'))
     resp = client.post('/api/ai/generate', json={'prompt': 'x'})
-    assert resp.status_code == 404
+    assert resp.status_code == 200
     body = resp.get_json()
     assert body['match_rate'] == 0
     assert body['songs'] == [{'title': 'Ghost Song', 'artist': 'Nobody Real', 'status': 'not_found', 'track': None}]
@@ -181,14 +183,14 @@ def test_404_still_reports_which_songs_were_not_found(client, fakes):
 def test_artist_must_match_exactly_after_normalization(client, fakes):
     fakes.llm_text = _llm(('One', 'U2'))
     fakes.sp.search.side_effect = lambda q, **_kw: {'tracks': {'items': [_track('t', 'One', 'U2 Tribute Band')]}}
-    assert client.post('/api/ai/generate', json={'prompt': 'x'}).status_code == 404
+    assert client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()['tracks'] == []
 
 
 def test_featured_artist_credits_still_match(client, fakes):
     fakes.llm_text = _llm(('Work', 'Rihanna feat. Drake'))
     fakes.search_results = {_q('Work', 'Rihanna feat. Drake'): [_track('w', 'Work', 'Rihanna', 'Drake')]}
     assert client.post('/api/ai/generate', json={'prompt': 'x'}).status_code == 200
-    assert fakes.create_calls == [['w']]
+    assert fakes.create_calls == []
 
 
 def test_does_not_send_temperature(client, fakes):

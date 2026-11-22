@@ -42,6 +42,9 @@ const useStore = create(
         set({ selectedMoods: [], sliders: { ...SLIDER_DEFAULTS } }),
 
       // ---- Playlist result ----
+      draft: null,
+      setDraft: (draft) => set({ draft }),
+      clearDraft: () => set({ draft: null }),
       playlist: null,
       setPlaylist: (playlist) => set({ playlist }),
       clearPlaylist: () => set({ playlist: null }),
