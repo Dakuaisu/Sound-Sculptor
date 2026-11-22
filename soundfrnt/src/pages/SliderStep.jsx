@@ -38,6 +38,7 @@ export default function SliderStep() {
   const navigate = useNavigate()
   const { sliders, setSlider, selectedMoods, setDraft, setError } = useStore()
   const [submitting, setSubmitting] = useState(false)
+  const [selection, setSelection] = useState('closest')
 
   const radarValues = SLIDER_CONFIG.map((c) => ({ label: c.label, value: sliders[c.key] }))
 
@@ -59,7 +60,7 @@ export default function SliderStep() {
         Object.entries(FEATURE_RANGES).map(([key, range]) => [key, sliderTarget(sliders[key], range)])
       )
 
-      const result = await api.predict(features)
+      const result = await api.predict(features, selection)
       const songIds = result.recommended_song_ids || []
       if (songIds.length === 0) {
         setError('No songs matched your settings. Try widening a few sliders.')
@@ -69,8 +70,11 @@ export default function SliderStep() {
 
       const moodPart = selectedMoods.slice(0, 2).join(' & ')
       const name = moodPart ? `${moodPart} Sculpt` : 'Sound Sculptor Mix'
-      const { tracks, unavailable_ids: unavailableIds } = await api.getTracks(songIds)
-      setDraft({ playlist_name: name, source: 'manual', tracks, unavailableIds, targetFeatures: features })
+      const { tracks: pool, unavailable_ids: unavailable } = await api.getTracks(result.candidate_song_ids || songIds)
+      const tracks = songIds.map((id) => pool.find((track) => track.id === id)).filter(Boolean)
+      const candidates = pool.filter((track) => !songIds.includes(track.id))
+      const unavailableIds = unavailable.filter((id) => songIds.includes(id))
+      setDraft({ playlist_name: name, source: 'manual', tracks, candidates, unavailableIds, targetFeatures: features, selection })
       navigate('/draft')
     } catch (err) {
       setError(err.message)
@@ -98,6 +102,7 @@ export default function SliderStep() {
     >
       <div className="grid gap-8 lg:grid-cols-[1fr_240px]">
         <div className="space-y-6">
+          <fieldset className="space-y-2"><legend className="text-body-sm font-medium text-text-1">Selection</legend><label className="flex items-center gap-2 text-body-sm text-text-2"><input type="radio" name="selection" value="closest" checked={selection === 'closest'} onChange={() => setSelection('closest')} /> Closest matches</label><label className="flex items-center gap-2 text-body-sm text-text-2"><input type="radio" name="selection" value="variety" checked={selection === 'variety'} onChange={() => setSelection('variety')} /> More variety</label><p className="text-caption text-text-3">Variety spreads choices across a larger nearby pool, so some tracks may be less close to your targets.</p></fieldset>
           {SLIDER_CONFIG.map((c) => (
             <FeatureSlider
               key={c.key}

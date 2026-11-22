@@ -58,6 +58,11 @@ def test_returns_requested_number_of_ids(write_index):
     assert len(ml.predict_songs(_slider_features({k: 50 for k in RANGES}), n=7)) == 7
 
 
+def test_query_caps_candidate_count_to_the_index_size(write_index):
+    write_index(ml.build_index(_synthetic_tracks(n=5)))
+    assert len(ml.predict_songs(_slider_features({k: 50 for k in RANGES}), n=20)) == 5
+
+
 def test_old_style_model_file_is_rejected(write_index):
     from sklearn.neighbors import NearestNeighbors
     write_index(NearestNeighbors().fit(np.zeros((3, 7))))

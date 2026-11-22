@@ -46,8 +46,10 @@ flowchart LR
 
 - **Sliders:** the browser maps each 0–100 slider onto that feature's range in the dataset
   and sends the values to `POST /api/predict`. The server standardizes them with the
-  same scaler the index was built with and returns the `PREDICT_N` (default 20) nearest
-  track IDs. `POST /api/tracks` resolves their Spotify metadata for the draft;
+  same scaler the index was built with and queries up to three times `PREDICT_N`
+  (default 20) candidates. **Closest** uses the nearest tracks; **More variety**
+  spreads selections through that pool, trading some closeness for variety. Unused
+  candidates can replace individual draft tracks. `POST /api/tracks` resolves their Spotify metadata for the draft;
   unavailable tracks are reported and left out.
   Controls display the requested target in BPM, dB, or a normalized percentage;
   nearest-neighbour results are not guarantees that each track matches every target.

@@ -77,5 +77,6 @@ def predict_songs(features: dict, n: int) -> list[str]:
     """Return the IDs of the ``n`` indexed tracks closest to ``features``."""
     artifact = _load()
     query = np.array([[float(features[k]) for k in FEATURE_KEYS]])
-    _, indices = artifact['index'].kneighbors(artifact['scaler'].transform(query), n_neighbors=n)
+    count = min(n, artifact['index'].n_samples_fit_)
+    _, indices = artifact['index'].kneighbors(artifact['scaler'].transform(query), n_neighbors=count)
     return artifact['ids'][indices[0]].tolist()

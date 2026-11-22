@@ -5,7 +5,7 @@ import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
 import api from '@/services/api'
-import { removeTrack, replaceTrack } from '@/lib/draft'
+import { removeTrack, replaceTrack, swapCandidate } from '@/lib/draft'
 import { matchHeadline, summarizeMatches } from '@/lib/matchSummary'
 import { formatTarget } from '@/lib/featureValues'
 import useStore from '@/stores/useStore'
@@ -72,6 +72,7 @@ export default function Draft() {
               <div className="flex flex-wrap items-center gap-3">
                 <span className="tnum text-caption text-text-3">{index + 1}</span>
                 <div className="min-w-0 flex-1"><p className="break-words text-body-sm font-medium text-text-1">{track.name}</p><p className="text-caption text-text-3">{track.artist}</p></div>
+                {draft.candidates?.length > 0 && <Button size="sm" variant="secondary" onClick={() => setDraft({ ...draft, ...swapCandidate(draft.tracks, track.id, draft.candidates) })} aria-label={`Swap suggestion for ${track.name}`}>Swap</Button>}
                 <Button size="sm" variant="secondary" onClick={() => { setReplacing(track.id); setQuery(`${track.name} ${track.artist}`); setResults([]) }}>Replace <span className="sr-only">{track.name}</span></Button>
                 <Button size="sm" variant="ghost" onClick={() => updateTracks(removeTrack(draft.tracks, track.id))} aria-label={`Remove ${track.name}`}><Trash2 className="h-4 w-4" /></Button>
               </div>

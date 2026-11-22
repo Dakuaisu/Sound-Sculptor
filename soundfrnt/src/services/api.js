@@ -25,10 +25,10 @@ export const api = {
   logout: () => request('/logout', { method: 'POST' }),
 
   // Playlist generation (ML-based)
-  predict: (features) =>
+  predict: (features, selection = 'closest') =>
     request('/predict', {
       method: 'POST',
-      body: JSON.stringify(features),
+      body: JSON.stringify({ ...features, selection }),
     }),
 
   getTracks: (trackIds) =>

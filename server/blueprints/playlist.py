@@ -46,8 +46,17 @@ def predict():
         if not math.isfinite(value) or not low <= value <= high:
             return {'error': f'{key} must be between {low} and {high}'}, 400
 
-    song_ids = predict_songs(features, n=current_app.config['PREDICT_N'])
-    return jsonify({'recommended_song_ids': song_ids})
+    selection = data.get('selection', 'closest')
+    if selection not in ('closest', 'variety'):
+        return {'error': 'selection must be closest or variety'}, 400
+    count = current_app.config['PREDICT_N']
+    candidates = list(dict.fromkeys(predict_songs(features, n=count * 3)))
+    size = min(count, len(candidates))
+    if selection == 'variety' and size > 1:
+        song_ids = [candidates[i * (len(candidates) - 1) // (size - 1)] for i in range(size)]
+    else:
+        song_ids = candidates[:size]
+    return jsonify({'recommended_song_ids': song_ids, 'candidate_song_ids': candidates})
 
 
 def _track_details(track):
