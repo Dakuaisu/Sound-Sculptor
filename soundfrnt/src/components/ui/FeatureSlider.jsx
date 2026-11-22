@@ -11,8 +11,9 @@ import { cn } from '@/lib/cn'
  * @param {(v:number)=>void} props.onChange
  * @param {React.ReactNode} [props.icon]
  */
-export default function FeatureSlider({ label, leftLabel, rightLabel, value, onChange, icon, className }) {
+export default function FeatureSlider({ label, leftLabel, rightLabel, value, valueText, onChange, icon, className }) {
   const pct = Math.max(0, Math.min(100, value))
+  const displayValue = valueText ?? `${pct}%`
   return (
     <div className={cn('group select-none', className)}>
       <div className="mb-2.5 flex items-baseline justify-between">
@@ -20,7 +21,7 @@ export default function FeatureSlider({ label, leftLabel, rightLabel, value, onC
           {icon && <span className="text-text-3">{icon}</span>}
           {label}
         </span>
-        <span className="tnum rounded-pill bg-surface-2 px-2 py-0.5 text-caption text-primary-200">{pct}</span>
+        <span className="tnum rounded-pill bg-surface-2 px-2 py-0.5 text-caption text-primary-200">{displayValue}</span>
       </div>
 
       <div className="relative flex h-6 items-center">
@@ -31,6 +32,7 @@ export default function FeatureSlider({ label, leftLabel, rightLabel, value, onC
           value={pct}
           onChange={(e) => onChange(Number(e.target.value))}
           aria-label={`${label}: ${leftLabel} to ${rightLabel}`}
+          aria-valuetext={displayValue}
           className="peer absolute inset-0 z-20 w-full cursor-pointer opacity-0"
         />
         {/* track */}

@@ -11,6 +11,7 @@ import { GenerationLoader } from '@/components/ui/Loader'
 import useStore from '@/stores/useStore'
 import api from '@/services/api'
 import FEATURE_RANGES from '@/lib/featureRanges.json'
+import { formatTarget, sliderTarget } from '@/lib/featureValues'
 
 const SLIDER_CONFIG = [
   { key: 'danceability', label: 'Danceability', left: 'Still', right: 'Danceable', icon: <Activity className="h-4 w-4" /> },
@@ -55,7 +56,7 @@ export default function SliderStep() {
     setSubmitting(true)
     try {
       const features = Object.fromEntries(
-        Object.entries(FEATURE_RANGES).map(([key, [min, max]]) => [key, min + (sliders[key] / 100) * (max - min)])
+        Object.entries(FEATURE_RANGES).map(([key, range]) => [key, sliderTarget(sliders[key], range)])
       )
 
       const result = await api.predict(features)
@@ -69,7 +70,7 @@ export default function SliderStep() {
       const moodPart = selectedMoods.slice(0, 2).join(' & ')
       const name = moodPart ? `${moodPart} Sculpt` : 'Sound Sculptor Mix'
       const { tracks, unavailable_ids: unavailableIds } = await api.getTracks(songIds)
-      setDraft({ playlist_name: name, source: 'manual', tracks, unavailableIds })
+      setDraft({ playlist_name: name, source: 'manual', tracks, unavailableIds, targetFeatures: features })
       navigate('/draft')
     } catch (err) {
       setError(err.message)
@@ -85,7 +86,7 @@ export default function SliderStep() {
     <WizardShell
       step={1}
       title="Fine-tune your sound"
-      subtitle="Shape seven dimensions — the chart on the right moves as you do."
+      subtitle="Set targets across seven dimensions. The nearest tracks may not match every target exactly."
       footer={
         <>
           <Button variant="ghost" onClick={() => navigate('/create/mood')}>
@@ -105,9 +106,11 @@ export default function SliderStep() {
               rightLabel={c.right}
               icon={c.icon}
               value={sliders[c.key]}
+              valueText={formatTarget(c.key, sliderTarget(sliders[c.key], FEATURE_RANGES[c.key]))}
               onChange={(v) => setSlider(c.key, v)}
             />
           ))}
+          <p className="text-caption text-text-3">The indexed catalog is a snapshot through December 18, 2020; newer releases are not included.</p>
         </div>
 
         <div className="lg:sticky lg:top-24 lg:self-start">

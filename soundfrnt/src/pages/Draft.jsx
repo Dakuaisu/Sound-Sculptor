@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import api from '@/services/api'
 import { removeTrack, replaceTrack } from '@/lib/draft'
 import { matchHeadline, summarizeMatches } from '@/lib/matchSummary'
+import { formatTarget } from '@/lib/featureValues'
 import useStore from '@/stores/useStore'
 
 export default function Draft() {
@@ -62,6 +63,7 @@ export default function Draft() {
       {matches && <p className="mt-4 text-body-sm text-text-2">{matchHeadline(matches)}. Matching results describe the original suggestions.</p>}
       {matches?.missing.length > 0 && <ul className="mt-2 space-y-1 text-caption text-text-3">{matches.missing.map((song, index) => <li key={`${song.title}-${index}`}>{song.title} · {song.artist} — {song.reason}</li>)}</ul>}
       {draft.unavailableIds?.length > 0 && <p className="mt-4 text-body-sm text-text-3">{draft.unavailableIds.length} indexed tracks were unavailable on Spotify and left out.</p>}
+      {draft.targetFeatures && <details className="mt-4 text-body-sm text-text-2"><summary className="cursor-pointer">Your requested targets</summary><p className="mt-2 text-caption text-text-3">Nearest matches are selected across all dimensions; individual tracks may differ. The indexed catalog ends December 18, 2020.</p><ul className="mt-2 space-y-1">{Object.entries(draft.targetFeatures).map(([key, value]) => <li key={key} className="capitalize">{key}: {formatTarget(key, value)}</li>)}</ul></details>}
       <Card className="mt-6 p-4 sm:p-5">
         {draft.tracks.length === 0 && <p className="text-body-sm text-text-3">No tracks are available in this draft.</p>}
         <ol className="space-y-4">

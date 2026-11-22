@@ -49,6 +49,9 @@ flowchart LR
   same scaler the index was built with and returns the `PREDICT_N` (default 20) nearest
   track IDs. `POST /api/tracks` resolves their Spotify metadata for the draft;
   unavailable tracks are reported and left out.
+  Controls display the requested target in BPM, dB, or a normalized percentage;
+  nearest-neighbour results are not guarantees that each track matches every target.
+  The indexed catalog contains releases through December 18, 2020.
 - **AI:** `POST /api/ai/generate` asks the model for 10–30 songs under a strict JSON
   schema, looks each one up on Spotify, keeps a hit only if one of its credited artists
   matches the suggested artist (case, accents and `feat.`/`&`/`,` credits are normalized),
