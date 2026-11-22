@@ -4,11 +4,12 @@ import { fadeUp } from '@/lib/motion'
 
 const WIZARD_STEPS = [
   { key: 'mood', label: 'Mood' },
-  { key: 'tune', label: 'Tune' },
+  { key: 'preview', label: 'Preview' },
+  { key: 'tune', label: 'Fine-tune (optional)' },
 ]
 
 /**
- * Shared chrome for the two-step "Sculpt it" wizard:
+ * Shared chrome for the "Sculpt it" wizard:
  * a progress stepper, animated header, content, and a footer action row.
  */
 export default function WizardShell({ step, title, subtitle, children, footer }) {

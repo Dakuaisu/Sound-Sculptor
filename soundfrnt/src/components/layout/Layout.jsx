@@ -1,4 +1,4 @@
-import { Outlet, useLocation } from 'react-router-dom'
+import { useLocation, useOutlet } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import Header from './Header'
 import Footer from './Footer'
@@ -6,6 +6,7 @@ import { pageVariants } from '@/lib/motion'
 
 export default function Layout() {
   const location = useLocation()
+  const outlet = useOutlet()
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       <Header />
@@ -19,7 +20,7 @@ export default function Layout() {
             exit="exit"
             className="flex flex-1 flex-col"
           >
-            <Outlet />
+            {outlet}
           </motion.div>
         </AnimatePresence>
       </main>

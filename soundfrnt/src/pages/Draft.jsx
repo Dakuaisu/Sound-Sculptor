@@ -88,7 +88,7 @@ export default function Draft() {
           ))}
         </ol>
       </Card>
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3"><Button variant="ghost" onClick={() => navigate(draft.source === 'ai' ? '/create/ai' : '/create/sliders')}>Back</Button><Button onClick={save} loading={busy} disabled={!draft.tracks.length || !draft.playlist_name.trim()}>Save playlist to Spotify</Button></div>
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-3"><Button variant="ghost" onClick={() => navigate(draft.source === 'ai' ? '/create/ai' : '/create/mood')}>Back</Button>{draft.source === 'manual' && <Button variant="secondary" onClick={() => navigate('/create/sliders')}>Fine-tune this mix</Button>}</div><Button onClick={save} loading={busy} disabled={!draft.tracks.length || !draft.playlist_name.trim()}>Save playlist to Spotify</Button></div>
     </div>
   )
 }

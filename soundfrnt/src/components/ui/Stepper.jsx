@@ -56,6 +56,11 @@ export default function Stepper({ steps, current, className }) {
           )
         })}
       </ol>
+      <div className="mt-2 flex justify-between gap-2 text-caption text-text-3 sm:hidden">
+        {steps.map((step, i) => (
+          <span key={step.key} className={cn(i === current && 'text-text-1')}>{step.label}</span>
+        ))}
+      </div>
     </nav>
   )
 }

@@ -6,9 +6,9 @@ import Badge from '@/components/ui/Badge'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/motion'
 
 const STEPS = [
-  { icon: Sparkles, title: 'Describe or sculpt', body: 'Type a vibe in plain words, or hand-tune seven audio dimensions on the control panel.' },
+  { icon: Sparkles, title: 'Describe or sculpt', body: 'Type a vibe in plain words, or choose moods for a playlist preview.' },
   { icon: SlidersHorizontal, title: 'We find the tracks', body: 'AI composes a tracklist, or a nearest-neighbour search over 1.2M tracks finds the closest matches — then we look them up on Spotify.' },
-  { icon: ListMusic, title: 'Review and save', body: 'Edit the draft, then explicitly save a private playlist to your Spotify account.' },
+  { icon: ListMusic, title: 'Review and save', body: 'Edit the draft, optionally fine-tune your mood mix, then explicitly save a private playlist.' },
 ]
 
 const TECH = ['React', 'Framer Motion', 'Flask', 'scikit-learn', 'Spotify Web API', 'OpenAI']

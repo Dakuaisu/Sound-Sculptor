@@ -112,7 +112,7 @@ const FEATURES = [
   {
     icon: SlidersHorizontal,
     title: 'Or sculpt it by hand',
-    body: 'Dial in energy, danceability, tempo, and more on a tactile control panel, then get the closest matches among 1.2M indexed tracks.',
+    body: 'Choose moods for a preview from 1.2M indexed tracks, then optionally fine-tune energy, danceability, tempo, and more.',
   },
   {
     icon: ListMusic,

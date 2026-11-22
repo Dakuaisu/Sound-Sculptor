@@ -3,6 +3,9 @@ import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react'
 import WizardShell from '@/components/layout/WizardShell'
 import Button from '@/components/ui/Button'
 import Chip from '@/components/ui/Chip'
+import { GenerationLoader } from '@/components/ui/Loader'
+import useManualGeneration from '@/hooks/useManualGeneration'
+import { createMoodSettings } from '@/lib/manualGeneration'
 import useStore from '@/stores/useStore'
 
 const MOODS = [
@@ -14,22 +17,27 @@ const MOODS = [
   { label: 'Reflective', icon: '🌙' },
 ]
 
+const STAGES = ['Reading your moods…', 'Searching the index…', 'Selecting tracks…', 'Preparing your preview…']
+
 export default function MoodStep() {
   const navigate = useNavigate()
   const { selectedMoods, toggleMood, journeyMode, setJourneyMode, moveMood } = useStore()
+  const { generate, submitting } = useManualGeneration()
+
+  if (submitting) return <GenerationLoader title="Preparing your preview" stages={STAGES} />
 
   return (
     <WizardShell
       step={0}
       title="How are you feeling?"
-      subtitle="Pick the moods that fit — choose as many as you like, or skip ahead."
+      subtitle="Pick the moods that fit, or leave them blank for a balanced mix. You can fine-tune after your preview."
       footer={
         <>
           <Button variant="ghost" onClick={() => navigate('/choice')}>
             <ArrowLeft className="h-4 w-4" /> Back
           </Button>
-          <Button disabled={journeyMode && selectedMoods.length < 2} onClick={() => navigate('/create/sliders')}>
-            Next <ArrowRight className="h-4 w-4" />
+          <Button disabled={journeyMode && selectedMoods.length < 2} onClick={() => generate(createMoodSettings(selectedMoods, journeyMode))}>
+            Preview playlist <ArrowRight className="h-4 w-4" />
           </Button>
         </>
       }

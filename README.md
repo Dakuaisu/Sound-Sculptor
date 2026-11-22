@@ -15,7 +15,7 @@ Turn a mood, seven audio sliders, or a sentence into a private playlist in your 
 
 **Two ways to create playlists:**
 
-1. **Sculpt It Yourself** — Pick your mood, fine-tune audio sliders (danceability, energy, acousticness, instrumentalness, loudness, tempo, liveness), and get the closest matches from a nearest-neighbour index of 1.2M tracks. KNN doesn't learn anything: the seven audio features of every track are standardized (zero mean, unit variance, so no feature dominates the distance) and indexed. Your slider settings become a point in that space, and the nearest tracks by Euclidean distance form the playlist.
+1. **Sculpt It Yourself** — Choose one or more moods (or leave them blank for balanced defaults) and preview the closest matches from a nearest-neighbour index of 1.2M tracks. Optionally fine-tune seven audio sliders (danceability, energy, acousticness, instrumentalness, loudness, tempo, liveness) and update the preview. KNN doesn't learn anything: the seven audio features of every track are standardized (zero mean, unit variance, so no feature dominates the distance) and indexed. The preview settings become a point in that space, and the nearest tracks by Euclidean distance form the playlist.
 
 2. **AI Generated** — Describe what you want in plain text ("chill vibes for a rainy afternoon"). The OpenAI model named in `OPENAI_MODEL` (required, no default; it must support strict `json_schema` structured outputs) returns `{playlist_name, songs: [{title, artist}]}`. Each song is searched on Spotify with `track:`/`artist:` filters and kept only if its normalized title and a credited artist match. Unmatched suggestions are shown with their reason instead of being silently swapped.
 
@@ -23,12 +23,16 @@ Both flows produce an editable draft first. Rename the playlist, remove a track,
 search for and explicitly select a replacement. Only **Save playlist to Spotify**
 creates a private playlist in your account.
 
+In a mood draft, **Fine-tune this mix** opens the exact settings used for its
+preview. **Cancel** returns to the unchanged draft; **Update preview** regenerates
+the tracks while keeping the playlist name. Updating replaces previous track edits.
+
 The **sample studio** at `/demo` lets anyone select a mood, adjust energy, generate a
 sample draft and swap individual tracks. Its invented titles, artists and feature
 values are included under this repository's MIT license; they are not Spotify data.
 
 For an **ordered mood journey**, select at least two moods, arrange their order,
-and tune each stage's sliders. The existing nearest-neighbour index is queried once
+and preview the result; each stage can be fine-tuned afterward. The existing nearest-neighbour index is queried once
 per stage; results are joined in stage order with repeated track IDs kept only at
 their first occurrence. The result is one editable draft, not a new model.
 
@@ -37,7 +41,7 @@ their first occurrence. The result is one editable draft, not a new model.
 ```mermaid
 flowchart LR
   subgraph sliders [Sculpt it yourself]
-    S["7 sliders<br/>(moods can preset them)"] --> SC["StandardScaler<br/>(fitted on the dataset)"] --> K["KNN index<br/>1.2M tracks"]
+    S["Mood presets or defaults<br/>(7 sliders optional)"] --> SC["StandardScaler<br/>(fitted on the dataset)"] --> K["KNN index<br/>1.2M tracks"]
   end
   subgraph ai [AI generated]
     P[Text prompt] --> L[OpenAI model] --> J["Structured output<br/>{playlist_name, songs}"] --> Q["Spotify search<br/>track: + artist:"] --> A{"Title and credited<br/>artist match?"}

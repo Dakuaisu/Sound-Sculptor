@@ -22,7 +22,7 @@ const PATHS = [
     icon: SlidersHorizontal,
     eyebrow: 'Most control',
     title: 'Sculpt it',
-    desc: 'Pick a mood, then fine-tune seven audio dimensions by hand.',
+    desc: 'Choose moods and preview a mix, then fine-tune the sound if you like.',
     gradient: 'from-amber to-primary-700',
     recommended: false,
   },
