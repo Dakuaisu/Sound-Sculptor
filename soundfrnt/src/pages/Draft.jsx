@@ -74,14 +74,14 @@ export default function Draft() {
             <li key={track.id} className="border-b border-line pb-4 last:border-0 last:pb-0">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="tnum text-caption text-text-3">{index + 1}</span>
-                <div className="min-w-0 flex-1"><p className="break-words text-body-sm font-medium text-text-1">{track.name}</p><p className="text-caption text-text-3">{track.artist}{track.stage ? ` · ${track.stage}` : ''}</p></div>
+                <div className="min-w-0 flex-1 basis-3/4 sm:basis-auto"><p className="break-words text-body-sm font-medium text-text-1">{track.name}</p><p className="break-words text-caption text-text-3">{track.artist}{track.stage ? ` · ${track.stage}` : ''}</p></div>
                 {draft.candidates?.some((candidate) => (!track.stage || candidate.stage === track.stage) && !draft.tracks.some((item) => item.id === candidate.id)) && <Button size="sm" variant="secondary" onClick={() => setDraft({ ...draft, ...swapCandidate(draft.tracks, track.id, draft.candidates) })} aria-label={`Swap suggestion for ${track.name}`}>Swap</Button>}
                 <Button size="sm" variant="secondary" onClick={() => { setReplacing(track.id); setQuery(`${track.name} ${track.artist}`); setResults([]) }}>Replace <span className="sr-only">{track.name}</span></Button>
                 <Button size="sm" variant="ghost" onClick={() => updateTracks(removeTrack(draft.tracks, track.id))} aria-label={`Remove ${track.name}`}><Trash2 className="h-4 w-4" /></Button>
               </div>
               {replacing === track.id && <div className="mt-4">
                 <form onSubmit={search} className="flex gap-2"><input aria-label={`Search replacement for ${track.name}`} value={query} maxLength={200} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 py-2 text-body-sm text-text-1" /><Button size="sm" type="submit" loading={busy}><Search className="h-4 w-4" /> Search</Button></form>
-                <ul className="mt-2 space-y-2">{results.map((result) => <li key={result.id}><Button size="sm" variant="ghost" disabled={draft.tracks.some((item) => item.id === result.id)} onClick={() => { updateTracks(replaceTrack(draft.tracks, track.id, result)); setReplacing(null) }}>{result.name} · {result.artist}</Button></li>)}</ul>
+                <ul className="mt-2 space-y-2">{results.map((result) => <li key={result.id}><Button className="h-auto max-w-full whitespace-normal break-words py-2 text-left" size="sm" variant="ghost" disabled={draft.tracks.some((item) => item.id === result.id)} onClick={() => { updateTracks(replaceTrack(draft.tracks, track.id, result)); setReplacing(null) }}>{result.name} · {result.artist}</Button></li>)}</ul>
                 <Button size="sm" variant="ghost" onClick={() => setReplacing(null)}>Cancel replacement</Button>
               </div>}
             </li>

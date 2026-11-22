@@ -23,7 +23,7 @@ _CREDIT_SEPARATORS = re.compile(r'\s*(?:,|&|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwi
 
 def _norm(name: str) -> str:
     decomposed = unicodedata.normalize('NFKD', name)
-    return ''.join(c for c in decomposed if c.isalnum()).lower()
+    return ''.join(c for c in decomposed if c.isalnum()).casefold()
 
 
 def _artist_names(artist: str) -> set[str]:
@@ -32,15 +32,18 @@ def _artist_names(artist: str) -> set[str]:
     return {n for n in (_norm(p) for p in parts) if n}
 
 
-def _pick_matching_track(items: list[dict], artist: str) -> dict | None:
-    """Return the first search hit credited to the LLM-named artist, or None.
+def _pick_matching_track(items: list[dict], title: str, artist: str) -> dict | None:
+    """Return the first search hit matching the suggested title and credited artist, or None.
 
     The model can name songs that don't exist; Spotify search still returns
     *something*, so an unverified hit would silently add an unrelated song.
     """
     wanted = _artist_names(artist or '')
+    wanted_title = _norm(title)
     for track in items:
-        if wanted & {_norm(a.get('name', '')) for a in track.get('artists', [])}:
+        if wanted_title and _norm(track.get('name', '')) == wanted_title and (
+            wanted & {_norm(a.get('name', '')) for a in track.get('artists', [])}
+        ):
             return track
     return None
 
@@ -60,7 +63,7 @@ def _match_songs(sp, songs: list[dict]) -> list[dict]:
             logger.warning('Spotify search failed for %r by %r: %s', title, artist, exc)
             entry['status'] = 'search_failed'
             continue
-        track = _pick_matching_track(found.get('tracks', {}).get('items', []), artist)
+        track = _pick_matching_track(found.get('tracks', {}).get('items', []), title, artist)
         if track:
             entry['status'] = 'matched'
             entry['track'] = {

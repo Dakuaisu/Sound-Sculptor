@@ -16,8 +16,8 @@ export default function Footer() {
         <div className="max-w-sm">
           <Logo />
           <p className="mt-4 text-body-sm text-text-3">
-            Shape the sound of how you feel. Premium playlists from a prompt or a panel of
-            controls — saved straight to Spotify.
+            Shape the sound of how you feel. Review a playlist draft from a prompt or a panel
+            of controls, then choose when to save it to Spotify.
           </p>
         </div>
 

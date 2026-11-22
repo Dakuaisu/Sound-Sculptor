@@ -71,6 +71,38 @@ def test_rejects_top_hit_by_a_different_artist(client, fakes):
     assert resp.get_json()['total_matched'] == 1
 
 
+def test_rejects_wrong_title_even_when_artist_matches(client, fakes):
+    fakes.llm_text = _llm(('Missing Song', 'Sample Artist'))
+    fakes.search_results = {
+        _q('Missing Song', 'Sample Artist'): [_track('wrong', 'Different Song', 'Sample Artist')],
+    }
+    body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
+    assert body['tracks'] == []
+    assert body['songs'][0]['status'] == 'not_found'
+    assert fakes.create_calls == []
+
+
+def test_skips_wrong_title_and_accepts_normalized_title_and_artist(client, fakes):
+    fakes.llm_text = _llm(('Straße – Café!', 'beyonce'))
+    fakes.search_results = {
+        _q('Straße – Café!', 'beyonce'): [
+            _track('wrong', 'Different Song', 'Beyoncé'),
+            _track('right', 'STRASSE CAFE', 'Beyoncé'),
+        ],
+    }
+    body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
+    assert [track['id'] for track in body['tracks']] == ['right']
+    assert body['songs'][0]['status'] == 'matched'
+
+
+def test_punctuation_only_titles_do_not_match(client, fakes):
+    fakes.llm_text = _llm(('!!!', 'Sample Artist'))
+    fakes.search_results = {_q('!!!', 'Sample Artist'): [_track('wrong', '???', 'Sample Artist')]}
+    body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
+    assert body['tracks'] == []
+    assert body['songs'][0]['status'] == 'not_found'
+
+
 def test_artist_match_ignores_case_and_accents(client, fakes):
     fakes.llm_text = _llm(('Halo', 'beyonce'))
     fakes.search_results = {_q('Halo', 'beyonce'): [_track('h', 'Halo', 'Beyoncé')]}

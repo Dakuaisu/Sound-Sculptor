@@ -18,3 +18,16 @@ def test_retry_searches_only_submitted_songs_without_calling_ai(client, monkeypa
 
 def test_retry_rejects_empty_input(client):
     assert client.post('/api/ai/retry', json={'songs': []}).status_code == 400
+
+
+def test_retry_rejects_wrong_title_by_the_same_artist(client, monkeypatch):
+    class Spotify:
+        def search(self, **kwargs):
+            return {'tracks': {'items': [
+                {'id': 'wrong', 'name': 'Different Song', 'artists': [{'name': 'Sample Artist'}]},
+            ]}}
+
+    monkeypatch.setattr(ai, 'get_spotify_client', lambda: Spotify())
+    response = client.post('/api/ai/retry', json={'songs': [{'title': 'Missing Song', 'artist': 'Sample Artist'}]})
+    assert response.get_json()['songs'][0]['status'] == 'not_found'
+    assert response.get_json()['songs'][0]['track'] is None

@@ -17,7 +17,7 @@ Turn a mood, seven audio sliders, or a sentence into a private playlist in your 
 
 1. **Sculpt It Yourself** — Pick your mood, fine-tune audio sliders (danceability, energy, acousticness, instrumentalness, loudness, tempo, liveness), and get the closest matches from a nearest-neighbour index of 1.2M tracks. KNN doesn't learn anything: the seven audio features of every track are standardized (zero mean, unit variance, so no feature dominates the distance) and indexed. Your slider settings become a point in that space, and the nearest tracks by Euclidean distance form the playlist.
 
-2. **AI Generated** — Describe what you want in plain text ("chill vibes for a rainy afternoon"). The OpenAI model named in `OPENAI_MODEL` (required, no default; it must support strict `json_schema` structured outputs) returns `{playlist_name, songs: [{title, artist}]}`. Each song is searched on Spotify with `track:`/`artist:` filters and kept only if a credited artist matches. Unmatched suggestions are shown with their reason instead of being silently swapped.
+2. **AI Generated** — Describe what you want in plain text ("chill vibes for a rainy afternoon"). The OpenAI model named in `OPENAI_MODEL` (required, no default; it must support strict `json_schema` structured outputs) returns `{playlist_name, songs: [{title, artist}]}`. Each song is searched on Spotify with `track:`/`artist:` filters and kept only if its normalized title and a credited artist match. Unmatched suggestions are shown with their reason instead of being silently swapped.
 
 Both flows produce an editable draft first. Rename the playlist, remove a track, or
 search for and explicitly select a replacement. Only **Save playlist to Spotify**
@@ -40,7 +40,7 @@ flowchart LR
     S["7 sliders<br/>(moods can preset them)"] --> SC["StandardScaler<br/>(fitted on the dataset)"] --> K["KNN index<br/>1.2M tracks"]
   end
   subgraph ai [AI generated]
-    P[Text prompt] --> L[OpenAI model] --> J["Structured output<br/>{playlist_name, songs}"] --> Q["Spotify search<br/>track: + artist:"] --> A{"Credited artist<br/>matches?"}
+    P[Text prompt] --> L[OpenAI model] --> J["Structured output<br/>{playlist_name, songs}"] --> Q["Spotify search<br/>track: + artist:"] --> A{"Title and credited<br/>artist match?"}
     A -- no --> X["not_found<br/>(dropped)"]
     Q -- error --> F["search_failed<br/>(dropped)"]
   end
@@ -60,8 +60,8 @@ flowchart LR
   nearest-neighbour results are not guarantees that each track matches every target.
   The indexed catalog contains releases through December 18, 2020.
 - **AI:** `POST /api/ai/generate` asks the model for 10–30 songs under a strict JSON
-  schema, looks each one up on Spotify, keeps a hit only if one of its credited artists
-  matches the suggested artist (case, accents and `feat.`/`&`/`,` credits are normalized),
+  schema, looks each one up on Spotify, keeps a hit only if its title and one of its
+  credited artists match (case, accents, punctuation and `feat.`/`&`/`,` credits are normalized),
   and returns an editable draft without writing to Spotify. The response marks every
   suggestion `matched`, `not_found` or `search_failed` and includes `match_rate`.
   Retry a temporary search failure without regenerating the other songs. For a song
@@ -179,10 +179,11 @@ The script warns if the CSV's feature ranges differ from the slider ranges in
 - **The slider catalogue is a static snapshot.** The dataset's newest release date is
   2020-12-18, so slider playlists never include anything released after 2020.
 - **LLMs can suggest songs that don't exist,** or credit them to the wrong artist. That
-  is why every AI suggestion goes through the Spotify search and artist check, and the
+  is why every AI suggestion goes through the Spotify search and title/artist checks, and the
   ones that fail are reported instead of being quietly replaced. An AI playlist can
   therefore be shorter than what the model suggested; if nothing matches, no playlist
-  is created.
+  is created. Exact normalized title matching can also leave out a real song when its
+  Spotify title includes a different version or remaster suffix.
 
 ## Testing
 
