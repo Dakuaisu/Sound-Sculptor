@@ -7,8 +7,9 @@ Turn a mood, seven audio sliders, or a sentence into a private playlist in your 
 
 ![Sound Sculptor demo: describing a vibe, getting an AI playlist with its Spotify match results, then sculpting one with the sliders](docs/demo.gif)
 
-> There is no public live demo: Spotify apps in development mode only let allowlisted
-> accounts log in (see [Limitations](#limitations)). The recording above shows both flows.
+> The public `/demo` route works without login using a small fictional, distributable
+> sample catalog. It makes no Spotify or OpenAI calls and cannot save or play tracks.
+> A deployed instance is still needed to use it online.
 
 ## Features
 
@@ -21,6 +22,10 @@ Turn a mood, seven audio sliders, or a sentence into a private playlist in your 
 Both flows produce an editable draft first. Rename the playlist, remove a track, or
 search for and explicitly select a replacement. Only **Save playlist to Spotify**
 creates a private playlist in your account.
+
+The **sample studio** at `/demo` lets anyone select a mood, adjust energy, generate a
+sample draft and swap individual tracks. Its invented titles, artists and feature
+values are included under this repository's MIT license; they are not Spotify data.
 
 ## How it works
 
@@ -156,8 +161,8 @@ The script warns if the CSV's feature ranges differ from the slider ranges in
 
 - **Only allowlisted Spotify accounts can log in.** The Spotify app runs in development
   mode, which restricts login to the accounts added under User Management in the
-  Spotify Developer Dashboard. That's why there's no public live demo; run it with your
-  own Spotify app and account instead.
+  Spotify Developer Dashboard. The fictional demo does not require an account; real
+  playlists require your own Spotify app and an allowed account.
 - **The slider catalogue is a static snapshot.** The dataset's newest release date is
   2020-12-18, so slider playlists never include anything released after 2020.
 - **LLMs can suggest songs that don't exist,** or credit them to the wrong artist. That

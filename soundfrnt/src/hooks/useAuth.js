@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import api from '@/services/api'
 import useStore from '@/stores/useStore'
 
@@ -7,10 +8,12 @@ import useStore from '@/stores/useStore'
  * Does not change any backend contract — reuses GET /api/me.
  */
 export function useAuthBootstrap() {
+  const enabled = useLocation().pathname !== '/demo'
   const setUser = useStore((s) => s.setUser)
   const setAuthReady = useStore((s) => s.setAuthReady)
 
   useEffect(() => {
+    if (!enabled) return
     let active = true
     api
       .getUser()
@@ -20,5 +23,5 @@ export function useAuthBootstrap() {
     return () => {
       active = false
     }
-  }, [setUser, setAuthReady])
+  }, [enabled, setUser, setAuthReady])
 }

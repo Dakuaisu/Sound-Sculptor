@@ -152,8 +152,8 @@ export default function Landing() {
               <Button size="lg" onClick={() => navigate('/connect')}>
                 Start sculpting <ArrowRight className="h-4 w-4" />
               </Button>
-              <Button size="lg" variant="ghost" onClick={() => navigate('/about')}>
-                See how it works
+              <Button size="lg" variant="ghost" onClick={() => navigate('/demo')}>
+                Try the demo
               </Button>
             </motion.div>
 

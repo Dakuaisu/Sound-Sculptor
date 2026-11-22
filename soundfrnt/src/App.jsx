@@ -14,6 +14,7 @@ import MoodStep from './pages/MoodStep'
 import SliderStep from './pages/SliderStep'
 import AiStep from './pages/AiStep'
 import Draft from './pages/Draft'
+import Demo from './pages/Demo'
 import Finished from './pages/Finished'
 import NotFound from './pages/NotFound'
 
@@ -46,6 +47,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Landing />} />
           <Route path="/about" element={<About />} />
+          <Route path="/demo" element={<Demo />} />
           <Route path="/connect" element={<Connect />} />
           <Route path="/choice" element={<RequireAuth><Choice /></RequireAuth>} />
           <Route path="/create/mood" element={<RequireAuth><MoodStep /></RequireAuth>} />
