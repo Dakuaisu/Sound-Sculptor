@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
+import { moveStage, updateStage } from '@/lib/journey'
 
 const SLIDER_DEFAULTS = {
   danceability: 50,
@@ -26,7 +27,12 @@ const useStore = create(
 
       // ---- Wizard ----
       selectedMoods: [],
+      journeyMode: false,
+      journeySliders: {},
       sliders: { ...SLIDER_DEFAULTS },
+      setJourneyMode: (journeyMode) => set({ journeyMode }),
+      setJourneySliders: (mood, sliders) => set((state) => ({ journeySliders: updateStage(state.journeySliders, mood, sliders) })),
+      moveMood: (index, direction) => set((state) => ({ selectedMoods: moveStage(state.selectedMoods, index, direction) })),
 
       toggleMood: (mood) =>
         set((state) => ({
@@ -39,7 +45,7 @@ const useStore = create(
         set((state) => ({ sliders: { ...state.sliders, [key]: value } })),
 
       resetWizard: () =>
-        set({ selectedMoods: [], sliders: { ...SLIDER_DEFAULTS } }),
+        set({ selectedMoods: [], journeyMode: false, journeySliders: {}, sliders: { ...SLIDER_DEFAULTS } }),
 
       // ---- Playlist result ----
       draft: null,
@@ -74,6 +80,8 @@ const useStore = create(
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         selectedMoods: state.selectedMoods,
+        journeyMode: state.journeyMode,
+        journeySliders: state.journeySliders,
         sliders: state.sliders,
       }),
     }

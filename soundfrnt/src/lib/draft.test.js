@@ -27,3 +27,12 @@ test('candidate swap consumes an unused replacement without changing neighbours'
   assert.deepEqual(result.tracks.map((track) => track.id), ['a', 'x', 'c'])
   assert.deepEqual(result.candidates.map((track) => track.id), ['a', 'y'])
 })
+
+test('journey swaps stay within the selected track stage', () => {
+  const staged = [{ ...tracks[0], stage: 'Calm' }, { ...tracks[1], stage: 'Happy' }]
+  const candidates = [{ id: 'x', stage: 'Happy' }, { id: 'y', stage: 'Calm' }]
+  const result = swapCandidate(staged, 'a', candidates)
+  assert.equal(result.tracks[0].id, 'y')
+  assert.equal(result.tracks[0].stage, 'Calm')
+  assert.equal(result.tracks[1].id, 'b')
+})

@@ -27,6 +27,11 @@ The **sample studio** at `/demo` lets anyone select a mood, adjust energy, gener
 sample draft and swap individual tracks. Its invented titles, artists and feature
 values are included under this repository's MIT license; they are not Spotify data.
 
+For an **ordered mood journey**, select at least two moods, arrange their order,
+and tune each stage's sliders. The existing nearest-neighbour index is queried once
+per stage; results are joined in stage order with repeated track IDs kept only at
+their first occurrence. The result is one editable draft, not a new model.
+
 ## How it works
 
 ```mermaid

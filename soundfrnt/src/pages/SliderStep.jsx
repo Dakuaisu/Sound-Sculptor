@@ -12,6 +12,7 @@ import useStore from '@/stores/useStore'
 import api from '@/services/api'
 import FEATURE_RANGES from '@/lib/featureRanges.json'
 import { formatTarget, sliderTarget } from '@/lib/featureValues'
+import { combineStageResults } from '@/lib/journey'
 
 const SLIDER_CONFIG = [
   { key: 'danceability', label: 'Danceability', left: 'Still', right: 'Danceable', icon: <Activity className="h-4 w-4" /> },
@@ -36,14 +37,26 @@ const STAGES = ['Reading your settings…', 'Searching the index…', 'Selecting
 
 export default function SliderStep() {
   const navigate = useNavigate()
-  const { sliders, setSlider, selectedMoods, setDraft, setError } = useStore()
+  const { sliders, setSlider, selectedMoods, journeyMode, journeySliders, setJourneySliders, setDraft, setError } = useStore()
   const [submitting, setSubmitting] = useState(false)
   const [selection, setSelection] = useState('closest')
+  const [activeMood, setActiveMood] = useState(selectedMoods[0])
+  const isJourney = journeyMode && selectedMoods.length >= 2
+  const activeSliders = isJourney ? (journeySliders[activeMood] || MOOD_PRESET[activeMood]) : sliders
 
-  const radarValues = SLIDER_CONFIG.map((c) => ({ label: c.label, value: sliders[c.key] }))
+  const radarValues = SLIDER_CONFIG.map((c) => ({ label: c.label, value: activeSliders[c.key] }))
+
+  function changeSlider(key, value) {
+    if (isJourney) setJourneySliders(activeMood, { ...activeSliders, [key]: value })
+    else setSlider(key, value)
+  }
 
   function matchMyMood() {
     if (!selectedMoods.length) return
+    if (isJourney) {
+      setJourneySliders(activeMood, { ...MOOD_PRESET[activeMood] })
+      return
+    }
     const keys = Object.keys(MOOD_PRESET.Happy)
     keys.forEach((key) => {
       const avg = Math.round(
@@ -56,25 +69,29 @@ export default function SliderStep() {
   async function handleSubmit() {
     setSubmitting(true)
     try {
-      const features = Object.fromEntries(
-        Object.entries(FEATURE_RANGES).map(([key, range]) => [key, sliderTarget(sliders[key], range)])
-      )
-
-      const result = await api.predict(features, selection)
-      const songIds = result.recommended_song_ids || []
-      if (songIds.length === 0) {
+      const stageInputs = isJourney ? selectedMoods.map((mood) => ({ mood, sliders: journeySliders[mood] || MOOD_PRESET[mood] })) : [{ mood: null, sliders }]
+      const stages = []
+      for (const stage of stageInputs) {
+        const features = Object.fromEntries(Object.entries(FEATURE_RANGES).map(([key, range]) => [key, sliderTarget(stage.sliders[key], range)]))
+        const result = await api.predict(features, selection)
+        stages.push({ mood: stage.mood, features, recommended_song_ids: result.recommended_song_ids || [], candidate_song_ids: result.candidate_song_ids || result.recommended_song_ids || [] })
+      }
+      const combined = combineStageResults(stages)
+      if (combined.selected.length === 0) {
         setError('No songs matched your settings. Try widening a few sliders.')
         setSubmitting(false)
         return
       }
 
-      const moodPart = selectedMoods.slice(0, 2).join(' & ')
-      const name = moodPart ? `${moodPart} Sculpt` : 'Sound Sculptor Mix'
-      const { tracks: pool, unavailable_ids: unavailable } = await api.getTracks(result.candidate_song_ids || songIds)
-      const tracks = songIds.map((id) => pool.find((track) => track.id === id)).filter(Boolean)
-      const candidates = pool.filter((track) => !songIds.includes(track.id))
-      const unavailableIds = unavailable.filter((id) => songIds.includes(id))
-      setDraft({ playlist_name: name, source: 'manual', tracks, candidates, unavailableIds, targetFeatures: features, selection })
+      const moodPart = selectedMoods.slice(0, 2).join(isJourney ? ' to ' : ' & ')
+      const name = moodPart ? `${moodPart} ${isJourney ? 'Journey' : 'Sculpt'}` : 'Sound Sculptor Mix'
+      const ids = [...new Set([...combined.selected, ...combined.candidates].map((entry) => entry.id))]
+      const { tracks: pool, unavailable_ids: unavailable } = await api.getTracks(ids)
+      const resolve = (entries) => entries.map((entry) => { const track = pool.find((item) => item.id === entry.id); return track && (entry.stage ? { ...track, stage: entry.stage } : track) }).filter(Boolean)
+      const tracks = resolve(combined.selected)
+      const candidates = resolve(combined.candidates)
+      const unavailableIds = unavailable.filter((id) => combined.selected.some((entry) => entry.id === id))
+      setDraft({ playlist_name: name, source: 'manual', tracks, candidates, unavailableIds, targetFeatures: isJourney ? null : stages[0].features, journeyStages: isJourney ? stages.map(({ mood, features }) => ({ mood, features })) : null, selection })
       navigate('/draft')
     } catch (err) {
       setError(err.message)
@@ -102,6 +119,7 @@ export default function SliderStep() {
     >
       <div className="grid gap-8 lg:grid-cols-[1fr_240px]">
         <div className="space-y-6">
+          {isJourney && <fieldset className="space-y-2"><legend className="text-body-sm font-medium text-text-1">Tune each journey stage</legend><p className="text-caption text-text-3">Each stage starts from its mood preset. Select a stage to adjust its own targets.</p><div className="flex flex-wrap gap-3">{selectedMoods.map((mood, index) => <label key={mood} className="flex items-center gap-2 text-body-sm text-text-2"><input type="radio" name="journey-stage" checked={activeMood === mood} onChange={() => setActiveMood(mood)} /> {index + 1}. {mood}</label>)}</div></fieldset>}
           <fieldset className="space-y-2"><legend className="text-body-sm font-medium text-text-1">Selection</legend><label className="flex items-center gap-2 text-body-sm text-text-2"><input type="radio" name="selection" value="closest" checked={selection === 'closest'} onChange={() => setSelection('closest')} /> Closest matches</label><label className="flex items-center gap-2 text-body-sm text-text-2"><input type="radio" name="selection" value="variety" checked={selection === 'variety'} onChange={() => setSelection('variety')} /> More variety</label><p className="text-caption text-text-3">Variety spreads choices across a larger nearby pool, so some tracks may be less close to your targets.</p></fieldset>
           {SLIDER_CONFIG.map((c) => (
             <FeatureSlider
@@ -110,9 +128,9 @@ export default function SliderStep() {
               leftLabel={c.left}
               rightLabel={c.right}
               icon={c.icon}
-              value={sliders[c.key]}
-              valueText={formatTarget(c.key, sliderTarget(sliders[c.key], FEATURE_RANGES[c.key]))}
-              onChange={(v) => setSlider(c.key, v)}
+              value={activeSliders[c.key]}
+              valueText={formatTarget(c.key, sliderTarget(activeSliders[c.key], FEATURE_RANGES[c.key]))}
+              onChange={(v) => changeSlider(c.key, v)}
             />
           ))}
           <p className="text-caption text-text-3">The indexed catalog is a snapshot through December 18, 2020; newer releases are not included.</p>
@@ -129,7 +147,7 @@ export default function SliderStep() {
             </div>
             {selectedMoods.length > 0 && (
               <Button variant="secondary" size="sm" className="mt-4 w-full" onClick={matchMyMood}>
-                <Wand2 className="h-4 w-4" /> Match my mood
+                <Wand2 className="h-4 w-4" /> {isJourney ? 'Reset stage to mood' : 'Match my mood'}
               </Button>
             )}
           </Card>
