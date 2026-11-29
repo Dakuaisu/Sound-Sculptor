@@ -6,10 +6,22 @@ import spotipy
 from flask import session, current_app
 from spotipy.oauth2 import SpotifyOAuth, SpotifyOauthError
 from spotipy.cache_handler import MemoryCacheHandler
+from urllib3.util.retry import Retry
 
 TOKEN_INFO = 'token_info'
+OAUTH_TIMEOUT = 10
+NOT_CONNECTED = 'Connect your Spotify account to continue.'
+SESSION_EXPIRED = 'Your Spotify session expired. Please reconnect.'
 
 logger = logging.getLogger(__name__)
+
+
+class SpotifyAuthError(Exception):
+    pass
+
+
+class SpotifyUnavailableError(Exception):
+    pass
 
 
 def get_spotify_oauth():
@@ -24,38 +36,47 @@ def get_spotify_oauth():
         redirect_uri=cfg['SPOTIFY_REDIRECT_URI'],
         scope=cfg['SPOTIFY_SCOPES'],
         cache_handler=MemoryCacheHandler(),
+        requests_timeout=OAUTH_TIMEOUT,
     )
 
 
 def get_token():
     """Return a valid Spotify token dict from the session, refreshing if needed.
 
-    Raises ``PermissionError`` whenever a usable token cannot be produced
-    (none stored, no refresh token, refresh rejected, or Spotify unreachable) so
-    the central error handler can return a clean 401 → reconnect instead of a 500.
+    Raises ``SpotifyAuthError`` (→ 401, reconnect) when no usable token exists or
+    Spotify rejects the refresh token. A temporary refresh failure (5xx, 429,
+    network) keeps the stored token and raises ``SpotifyUnavailableError`` or a
+    ``requests`` exception (→ 503, retry).
     """
     token_info = session.get(TOKEN_INFO)
     if not token_info:
-        raise PermissionError('No Spotify token in session')
+        raise SpotifyAuthError(NOT_CONNECTED)
 
     expires_at = token_info.get('expires_at', 0)
     if expires_at - int(time.time()) < 60:
         refresh_token = token_info.get('refresh_token')
         if not refresh_token:
             session.pop(TOKEN_INFO, None)
-            raise PermissionError('Spotify session expired; please reconnect')
+            raise SpotifyAuthError(SESSION_EXPIRED)
         try:
             token_info = get_spotify_oauth().refresh_access_token(refresh_token)
         except SpotifyOauthError as exc:
-            # Refresh token revoked/invalid — force a fresh login.
+            if exc.error != 'invalid_grant':
+                raise SpotifyUnavailableError('Could not refresh your Spotify session. Please try again.') from exc
             session.pop(TOKEN_INFO, None)
-            raise PermissionError('Spotify session expired; please reconnect') from exc
-        except requests.RequestException as exc:
-            # Transient network/Spotify outage — keep the session, ask to retry.
-            raise PermissionError('Could not reach Spotify to refresh your session') from exc
+            raise SpotifyAuthError(SESSION_EXPIRED) from exc
         session[TOKEN_INFO] = token_info
 
     return token_info
+
+
+def _api_session():
+    # spotipy's own session re-sends POSTs on 5xx and sleeps on Retry-After for up to six hours.
+    retry = Retry(total=2, read=False, allowed_methods=frozenset(['GET']), status_forcelist=(500, 502, 503, 504),
+                  backoff_factor=0.3, respect_retry_after_header=False, raise_on_status=False)
+    api_session = requests.Session()
+    api_session.mount('https://', requests.adapters.HTTPAdapter(max_retries=retry))
+    return api_session
 
 
 def get_spotify_client():
@@ -63,17 +84,16 @@ def get_spotify_client():
     token_info = get_token()
     access_token = token_info.get('access_token')
     if not access_token:
-        raise PermissionError('No Spotify access token')
-    return spotipy.Spotify(auth=access_token)
+        raise SpotifyAuthError(NOT_CONNECTED)
+    return spotipy.Spotify(auth=access_token, requests_session=_api_session())
 
 
 def create_playlist_with_tracks(sp, name, track_ids):
     """Create a playlist and add ``track_ids``, chunked to Spotify's
     100-tracks-per-request limit.
 
-    Shared by the manual (`/create-playlist`) and AI (`/ai/generate`) flows so
-    the chunking lives in exactly one place (the AI path previously added all
-    tracks in a single unchunked call).
+    Both flows save through ``/api/create-playlist``, the only caller; AI
+    generation returns a draft and creates nothing.
     """
     # /me/playlists and /playlists/{id}/items: the /users/{id}/playlists and
     # /playlists/{id}/tracks paths are removed for new Development Mode apps.

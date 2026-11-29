@@ -24,3 +24,9 @@ def app():
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def connected(client):
+    with client.session_transaction() as sess:
+        sess['token_info'] = {'access_token': 'synthetic', 'refresh_token': 'synthetic', 'expires_at': 9999999999}

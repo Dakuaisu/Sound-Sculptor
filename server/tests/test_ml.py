@@ -84,18 +84,31 @@ def test_id_count_mismatch_is_rejected(write_index):
         ml.predict_songs({k: 0 for k in ml.FEATURE_KEYS}, n=1)
 
 
-def test_invalid_artifact_returns_503(client, write_index):
+def test_invalid_artifact_returns_503(client, connected, write_index):
     write_index({'version': 0})
     payload = _slider_features({k: 50 for k in RANGES})
     assert client.post('/api/predict', json=payload).status_code == 503
 
 
-def test_missing_index_gives_clear_503(client, tmp_path, monkeypatch):
+def test_missing_index_gives_clear_503(client, connected, tmp_path, monkeypatch):
     monkeypatch.setattr(ml, '_artifact', None)
     monkeypatch.setattr(ml, 'INDEX_PATH', str(tmp_path / 'absent.pkl'))
     resp = client.post('/api/predict', json=_slider_features({k: 50 for k in RANGES}))
     assert resp.status_code == 503
     assert "track index hasn't been built" in resp.get_json()['error']
+
+
+def test_unreadable_index_is_a_logged_5xx_without_a_path(client, connected, write_index, monkeypatch, caplog):
+    write_index(ml.build_index(_synthetic_tracks(n=20)))
+
+    def unreadable(path):
+        raise PermissionError(13, 'Permission denied', path)
+
+    monkeypatch.setattr(ml.joblib, 'load', unreadable)
+    resp = client.post('/api/predict', json=_slider_features({k: 50 for k in RANGES}))
+    assert resp.status_code >= 500
+    assert ml.INDEX_PATH not in resp.get_data(as_text=True)
+    assert 'Permission denied' in caplog.text
 
 
 def test_startup_warns_when_index_missing(tmp_path, monkeypatch, caplog):
@@ -132,6 +145,19 @@ def test_build_script_rejects_csv_without_feature_columns(tmp_path):
     pd.DataFrame({'id': ['a'], 'danceability': [0.1]}).to_csv(csv, index=False)
     with pytest.raises(SystemExit, match='missing required columns'):
         script.main(['--csv', str(csv), '--out', str(tmp_path / 'x.pkl')])
+
+
+def test_build_script_explains_a_directory_left_at_the_output_path(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        'build_index', pathlib.Path(__file__).parents[2] / 'scripts/build_index.py')
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    csv, out = tmp_path / 'tracks.csv', tmp_path / 'knn_index.pkl'
+    _synthetic_tracks(n=40).to_csv(csv, index=False)
+    out.mkdir()
+    with pytest.raises(SystemExit, match=f'{out} is a directory.*rmdir {out}'):
+        script.main(['--csv', str(csv), '--out', str(out)])
 
 
 def test_build_script_excludes_zero_tempo_tracks(tmp_path, monkeypatch):

@@ -30,6 +30,10 @@ class ModelArtifactError(Exception):
     pass
 
 
+class IndexNotFoundError(FileNotFoundError):
+    pass
+
+
 def build_index(tracks: pd.DataFrame) -> dict:
     """Standardize the audio features and index them for nearest-neighbour search.
 
@@ -65,7 +69,7 @@ def _load():
         return _artifact
     # isfile, not exists: a missing Docker bind mount appears as an empty directory.
     if not os.path.isfile(INDEX_PATH):
-        raise FileNotFoundError(f'KNN index not found at {INDEX_PATH}')
+        raise IndexNotFoundError(f'KNN index not found at {INDEX_PATH}')
     logger.info('Loading KNN index from %s', INDEX_PATH)
     artifact = joblib.load(INDEX_PATH)
     _validate(artifact)

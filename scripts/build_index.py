@@ -25,7 +25,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if not args.csv.is_file():
-        sys.exit(f'{args.csv} not found. See "Recommendation data" in README.md for where to get it.')
+        sys.exit(f'{args.csv} not found. See "Data" in README.md for where to get it.')
+    if args.out.is_dir():
+        sys.exit(f'{args.out} is a directory (Docker creates one when compose starts before the index exists); '
+                 f'remove it with "rmdir {args.out}" (sudo on Linux) and run this again.')
 
     header = pd.read_csv(args.csv, nrows=0).columns
     missing = [c for c in ['id', *FEATURE_KEYS] if c not in header]
