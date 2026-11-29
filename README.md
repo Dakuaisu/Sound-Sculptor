@@ -69,8 +69,10 @@ flowchart LR
   schema, looks up at most 30 of them on Spotify, keeps a hit only if its title and one of its
   credited artists match (case, accents, punctuation, `feat.`/`&`/`,` credits and
   `&`/`+`/`and` are normalized), and returns an editable draft without writing to Spotify.
-  The response marks every suggestion `matched`, `not_found` or `search_failed` and includes
-  `match_rate`. After a Spotify rate-limit response the remaining songs are marked
+  The response marks every suggestion `matched`, `not_found`, `search_failed`, or
+  `invalid_metadata` (title or artist exceeds 200 characters), and includes `match_rate`.
+  Overlong metadata is never truncated or searched; regenerate the draft or search for a replacement.
+  After a Spotify rate-limit response the remaining songs are marked
   `search_failed` instead of being searched. Retry a temporary search failure without
   regenerating the other songs. For a song that was not found, `POST /api/ai/alternatives`
   asks the model for 5 similar songs and searches only those (a separate rate-limit

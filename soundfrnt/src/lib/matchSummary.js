@@ -1,6 +1,7 @@
 const REASONS = {
   not_found: 'Not found on Spotify',
   search_failed: 'Spotify search failed',
+  invalid_metadata: 'Title or artist exceeds 200 characters',
 }
 
 /** Turn the backend's per-song statuses into "found N of M" plus the songs that weren't. */

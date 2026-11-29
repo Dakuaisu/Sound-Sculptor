@@ -42,6 +42,20 @@ test('batch retries only search failures and applies ordered outcomes without re
   assert.equal(retryBatch(Array(40).fill(failed.songs[1])).length, 30)
 })
 
+test('overlong metadata does not block valid retries or truncate titles', () => {
+  const boundary = `${'🎵'.repeat(199)}A`
+  const songs = [
+    { title: 'x'.repeat(201), artist: 'A', status: 'search_failed' },
+    { title: 'Valid', artist: 'y'.repeat(201), status: 'search_failed' },
+    { title: boundary, artist: 'A', status: 'search_failed' },
+    { title: 'Recovered', artist: 'B', status: 'search_failed' },
+  ]
+  assert.deepEqual(retryBatch(songs), [
+    { index: 2, title: boundary, artist: 'A' },
+    { index: 3, title: 'Recovered', artist: 'B' },
+  ])
+})
+
 test('an alternative is added only after explicit selection and retains the original missing status', () => {
   const result = addAlternative(draft, 2, alternative)
   assert.deepEqual(result.tracks, [existing, alternative])

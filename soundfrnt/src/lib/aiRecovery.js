@@ -1,9 +1,15 @@
 // Matches the input bound on /api/ai/retry.
 const RETRY_LIMIT = 30
+const MAX_METADATA_LEN = 200
+
+export function hasOverlongMetadata({ title, artist }) {
+  return [title, artist].some((value) => Array.from(value.trim()).length > MAX_METADATA_LEN)
+}
 
 export function retryBatch(songs) {
-  return songs.flatMap(({ title, artist, status }, index) =>
-    status === 'search_failed' ? [{ index, title, artist }] : []
+  return songs.flatMap((song, index) =>
+    song.status === 'search_failed' && !hasOverlongMetadata(song)
+      ? [{ index, title: song.title, artist: song.artist }] : []
   ).slice(0, RETRY_LIMIT)
 }
 

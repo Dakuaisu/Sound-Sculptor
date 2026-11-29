@@ -333,3 +333,13 @@ def test_conjunction_variants_still_match_titles(client, fakes, suggested, credi
     fakes.search_results = {_q(suggested, 'Sample Artist'): [_track('right', credited, 'Sample Artist')]}
     body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
     assert [track['id'] for track in body['tracks']] == ['right']
+
+
+def test_generation_reports_overlong_metadata_without_searching_or_truncating(client, fakes):
+    long_title = 'x' * 201
+    fakes.llm_text = _llm((long_title, 'Artist'), ('Recovered', 'Artist'))
+    fakes.search_results = {_q('Recovered', 'Artist'): [_track('right', 'Recovered', 'Artist')]}
+    body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
+    assert [song['status'] for song in body['songs']] == ['invalid_metadata', 'matched']
+    assert body['songs'][0]['title'] == long_title
+    fakes.sp.search.assert_called_once_with(q=_q('Recovered', 'Artist'), type='track', limit=10)

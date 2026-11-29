@@ -20,6 +20,39 @@ def test_retry_rejects_empty_input(client):
     assert client.post('/api/ai/retry', json={'songs': []}).status_code == 400
 
 
+def test_retry_reports_overlong_metadata_without_blocking_valid_songs(client, monkeypatch):
+    queries = []
+    boundary_title = '🎵' * 199 + 'A'
+
+    class Spotify:
+        def search(self, q, **kwargs):
+            queries.append(q)
+            title = 'Recovered' if q.startswith('track:Recovered ') else boundary_title
+            return {'tracks': {'items': [{'id': title, 'name': title, 'artists': [{'name': 'Artist'}]}]}}
+
+    monkeypatch.setattr(ai, 'get_spotify_client', lambda: Spotify())
+    songs = [
+        {'title': 'x' * 201, 'artist': 'Artist'},
+        {'title': 'Other', 'artist': 'y' * 201},
+        {'title': 'Recovered', 'artist': 'Artist'},
+        {'title': boundary_title, 'artist': 'Artist'},
+    ]
+    response = client.post('/api/ai/retry', json={'songs': songs})
+    assert response.status_code == 200
+    result = response.get_json()['songs']
+    assert [song['status'] for song in result] == ['invalid_metadata', 'invalid_metadata', 'matched', 'matched']
+    assert result[0]['title'] == songs[0]['title']
+    assert result[1]['artist'] == songs[1]['artist']
+    assert queries == ['track:Recovered artist:Artist', f'track:{boundary_title} artist:Artist']
+
+
+def test_alternatives_reject_overlong_metadata_with_an_actionable_error(client):
+    for song in ({'title': 'x' * 201, 'artist': 'Artist'}, {'title': 'Song', 'artist': 'y' * 201}):
+        response = client.post('/api/ai/alternatives', json=song)
+        assert response.status_code == 400
+        assert '200 characters or fewer' in response.get_json()['error']
+
+
 def _retry_from(client, address):
     return client.post('/api/ai/retry', json={'songs': [{'title': 'T', 'artist': 'A'}]},
                        headers={'X-Forwarded-For': f'{address}, 172.18.0.1'}).status_code

@@ -19,6 +19,7 @@ limiter = Limiter(key_func=get_remote_address)
 
 MAX_PROMPT_LEN = 500
 MAX_SONGS = 30
+MAX_METADATA_LEN = 200
 ALTERNATIVES = 5
 SEARCH_LIMIT = 10  # Spotify's maximum for /search
 _CREDIT_SEPARATORS = re.compile(r'\s*(?:,|&|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\sx\s)\s*', re.IGNORECASE)
@@ -58,7 +59,7 @@ def _pick_matching_track(items: list[dict], title: str, artist: str) -> dict | N
 
 
 def _match_songs(sp, songs: list[dict]) -> list[dict]:
-    """Look each song up on Spotify; report every song as matched / not_found / search_failed.
+    """Look up each song and report its match, search failure, or invalid metadata.
 
     After a 429 the remaining songs are reported as search_failed without searching.
     """
@@ -69,6 +70,9 @@ def _match_songs(sp, songs: list[dict]) -> list[dict]:
         entry = {'title': title, 'artist': artist, 'status': 'not_found', 'track': None}
         results.append(entry)
         if not title or not artist:
+            continue
+        if len(title) > MAX_METADATA_LEN or len(artist) > MAX_METADATA_LEN:
+            entry['status'] = 'invalid_metadata'
             continue
         if rate_limited:
             entry['status'] = 'search_failed'
@@ -131,7 +135,7 @@ def _songs_from_payload(payload) -> list[dict]:
 @limiter.limit(lambda: current_app.config['AI_RATE_LIMIT'])
 def retry_search():
     songs = _songs_from_payload(request.get_json(silent=True))
-    if not songs or len(songs) > 30 or any(len(s['title']) > 200 or len(s['artist']) > 200 for s in songs):
+    if not songs or len(songs) > MAX_SONGS:
         return {'error': 'Provide between 1 and 30 valid songs'}, 400
     return {'songs': _match_songs(get_spotify_client(), songs)}
 
@@ -183,8 +187,10 @@ def _suggest(instructions: str, request_text: str):
 def alternatives():
     """Suggest up to ``ALTERNATIVES`` songs similar to one that was not found; nothing is added."""
     songs = _songs_from_payload({'songs': [request.get_json(silent=True)]})
-    if not songs or len(songs[0]['title']) > 200 or len(songs[0]['artist']) > 200:
+    if not songs:
         return {'error': 'Provide the title and artist of one song'}, 400
+    if len(songs[0]['title']) > MAX_METADATA_LEN or len(songs[0]['artist']) > MAX_METADATA_LEN:
+        return {'error': f'Song title and artist must each be {MAX_METADATA_LEN} characters or fewer'}, 400
     unconfigured = _ai_unconfigured()
     if unconfigured:
         return unconfigured

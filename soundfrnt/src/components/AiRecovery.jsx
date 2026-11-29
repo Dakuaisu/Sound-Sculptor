@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Button from '@/components/ui/Button'
 import api from '@/services/api'
-import { addAlternative, applyRetryBatch, retryBatch } from '@/lib/aiRecovery'
+import { addAlternative, applyRetryBatch, hasOverlongMetadata, retryBatch } from '@/lib/aiRecovery'
 import useStore from '@/stores/useStore'
 
 export default function AiRecovery({ draft, draftVersion }) {
@@ -27,7 +27,7 @@ export default function AiRecovery({ draft, draftVersion }) {
     setPending(index)
     setChoices(null)
     try {
-      const result = await api.getAiAlternatives(song.title.slice(0, 200), song.artist.slice(0, 200))
+      const result = await api.getAiAlternatives(song.title, song.artist)
       setChoices({ index, tracks: result.tracks })
     } catch (error) {
       setError(error.message)
@@ -53,10 +53,12 @@ export default function AiRecovery({ draft, draftVersion }) {
         <div key={`${song.title}-${index}`} className="rounded-md border border-line bg-surface-1 p-3">
           <p className="break-words text-body-sm text-text-2">{song.title} · {song.artist}</p>
           <p className="mt-1 text-caption text-text-3">
-            {song.status === 'search_failed' ? 'Spotify search failed temporarily.' : 'Not found on Spotify.'}
+            {song.status === 'invalid_metadata' || hasOverlongMetadata(song)
+              ? 'The title or artist exceeds 200 characters. Generate a new draft or search for a replacement.'
+              : song.status === 'search_failed' ? 'Spotify search failed temporarily.' : 'Not found on Spotify.'}
             {song.alternative && ` You chose ${song.alternative.name} as an alternative.`}
           </p>
-          {song.status === 'not_found' && (
+          {song.status === 'not_found' && !hasOverlongMetadata(song) && (
             <Button className="mt-2" size="sm" variant="secondary" loading={pending === index} disabled={pending !== null} onClick={() => alternatives(song, index)}>
               Request alternatives
             </Button>
