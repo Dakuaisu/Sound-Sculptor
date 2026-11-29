@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import * as draftActions from './draft.js'
 import { nextCandidate, removeTrack, replaceTrack, swapCandidate } from './draft.js'
 
 const tracks = [
@@ -45,4 +46,29 @@ test('journey swaps stay within the selected track stage', () => {
   assert.equal(result.tracks[0].id, 'y')
   assert.equal(result.tracks[0].stage, 'Calm')
   assert.equal(result.tracks[1].id, 'b')
+})
+
+test('a pending swap is stale after regeneration even when IDs are reused', () => {
+  const candidate = { id: 'x' }
+  const pending = { version: 4, track: tracks[0], candidate }
+  const state = { draftVersion: 5, draft: { tracks, candidates: [candidate] } }
+  assert.equal(draftActions.isCurrentSwap(state, pending), false)
+})
+
+test('a pending swap is stale when its target or candidate has changed', () => {
+  const candidate = { id: 'x' }
+  const pending = { version: 4, track: tracks[0], candidate }
+  const state = { draftVersion: 4, draft: { tracks, candidates: [candidate] } }
+  assert.equal(draftActions.isCurrentSwap(state, pending), true)
+  assert.equal(draftActions.isCurrentSwap({ ...state, draft: { ...state.draft, tracks: tracks.slice(1) } }, pending), false)
+  assert.equal(draftActions.isCurrentSwap({ ...state, draft: { ...state.draft, tracks: [{ ...tracks[0] }, ...tracks.slice(1)] } }, pending), false)
+  assert.equal(draftActions.isCurrentSwap({ ...state, draft: { ...state.draft, candidates: [] } }, pending), false)
+  assert.equal(draftActions.isCurrentSwap({ ...state, draft: { ...state.draft, tracks: [...tracks, candidate] } }, pending), false)
+})
+
+test('a pending swap remains current after unrelated draft edits', () => {
+  const candidate = { id: 'x' }
+  const pending = { version: 4, track: tracks[0], candidate }
+  const state = { draftVersion: 4, draft: { playlist_name: 'Renamed', tracks: [tracks[0], tracks[2]], candidates: [candidate] } }
+  assert.equal(draftActions.isCurrentSwap(state, pending), true)
 })

@@ -103,3 +103,15 @@ test('a save preserves edits made to the same draft while the request was pendin
   const { default: reloaded } = await import('./useStore.js?after-edited-save')
   assert.deepEqual(reloaded.getState().draft, edited)
 })
+
+test('an aborted track lookup cannot trigger a late reconnect', async (t) => {
+  let respond
+  t.mock.method(globalThis, 'fetch', () => new Promise((resolve) => { respond = resolve }))
+  const controller = new AbortController()
+  const request = api.getTracks(['synthetic'], controller.signal)
+  controller.abort()
+  respond(new Response('{"error":"Session ended."}', { status: 401 }))
+
+  await assert.rejects(request, { status: 401 })
+  assert.equal(store.getState().reconnectRequired, false)
+})

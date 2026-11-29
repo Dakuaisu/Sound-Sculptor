@@ -12,6 +12,12 @@ export function nextCandidate(tracks, id, candidates) {
   return candidates.find((candidate) => (!original?.stage || candidate.stage === original.stage) && !tracks.some((track) => track.id === candidate.id))
 }
 
+export function isCurrentSwap(state, { version, track, candidate }) {
+  const draft = state.draft
+  return state.draftVersion === version && !!draft && draft.tracks.includes(track) &&
+    !!draft.candidates?.includes(candidate) && !draft.tracks.some((item) => item.id === candidate.id)
+}
+
 export function swapCandidate(tracks, id, candidates, replacement = nextCandidate(tracks, id, candidates)) {
   if (!replacement) return { tracks, candidates }
   return {

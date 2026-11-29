@@ -6,7 +6,7 @@ import Card from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
 import AiRecovery from '@/components/AiRecovery'
 import api from '@/services/api'
-import { nextCandidate, removeTrack, replaceTrack, swapCandidate } from '@/lib/draft'
+import { isCurrentSwap, nextCandidate, removeTrack, replaceTrack, swapCandidate } from '@/lib/draft'
 import { matchHeadline, summarizeMatches } from '@/lib/matchSummary'
 import { formatTarget } from '@/lib/featureValues'
 import useStore from '@/stores/useStore'
@@ -19,6 +19,7 @@ export default function Draft() {
   const [results, setResults] = useState([])
   const [busy, setBusy] = useState(false)
   const [swapping, setSwapping] = useState(null)
+  const activeSwap = swapping?.version === draftVersion ? swapping : null
 
   if (!draft) return <EmptyState icon={ListMusic} title="No draft yet" description="Create a draft to review it here." action={<Button onClick={() => navigate('/choice')}>Get started</Button>} />
 
@@ -45,11 +46,18 @@ export default function Draft() {
 
   async function swap(track) {
     const candidate = nextCandidate(draft.tracks, track.id, draft.candidates)
-    setSwapping(track.id)
+    if (!candidate) return
+    const pending = { version: draftVersion, track, candidate }
+    const isCurrent = () => isCurrentSwap(useStore.getState(), pending)
+    const controller = new AbortController()
+    const unsubscribe = useStore.subscribe((state) => {
+      if (!isCurrentSwap(state, pending)) controller.abort()
+    })
+    setSwapping(pending)
     try {
-      const { tracks: [resolved] } = await api.getTracks([candidate.id])
+      const { tracks: [resolved] } = await api.getTracks([candidate.id], controller.signal)
+      if (!isCurrent()) return
       const current = useStore.getState().draft
-      if (!current) return
       if (resolved) {
         setDraft({ ...current, ...swapCandidate(current.tracks, track.id, current.candidates, resolved) })
       } else {
@@ -57,9 +65,10 @@ export default function Draft() {
         addToast({ title: 'Suggestion unavailable', message: 'That suggestion is no longer on Spotify. Try Swap again.' })
       }
     } catch (error) {
-      setError(error.message)
+      if (isCurrent()) setError(error.message)
     } finally {
-      setSwapping(null)
+      unsubscribe()
+      setSwapping((current) => current === pending ? null : current)
     }
   }
 
@@ -100,7 +109,7 @@ export default function Draft() {
               <div className="flex flex-wrap items-center gap-3">
                 <span className="tnum text-caption text-text-3">{index + 1}</span>
                 <div className="min-w-0 flex-1 basis-3/4 sm:basis-auto"><p className="break-words text-body-sm font-medium text-text-1">{track.name}</p><p className="break-words text-caption text-text-3">{track.artist}{track.stage ? ` · ${track.stage}` : ''}</p></div>
-                {draft.candidates?.some((candidate) => (!track.stage || candidate.stage === track.stage) && !draft.tracks.some((item) => item.id === candidate.id)) && <Button size="sm" variant="secondary" loading={swapping === track.id} disabled={swapping !== null} onClick={() => swap(track)} aria-label={`Swap suggestion for ${track.name}`}>Swap</Button>}
+                {draft.candidates?.some((candidate) => (!track.stage || candidate.stage === track.stage) && !draft.tracks.some((item) => item.id === candidate.id)) && <Button size="sm" variant="secondary" loading={activeSwap?.track === track} disabled={activeSwap !== null} onClick={() => swap(track)} aria-label={`Swap suggestion for ${track.name}`}>Swap</Button>}
                 <Button size="sm" variant="secondary" onClick={() => { setReplacing(track.id); setQuery(`${track.name} ${track.artist}`); setResults([]) }}>Replace <span className="sr-only">{track.name}</span></Button>
                 <Button size="sm" variant="ghost" onClick={() => updateTracks(removeTrack(draft.tracks, track.id))} aria-label={`Remove ${track.name}`}><Trash2 className="h-4 w-4" /></Button>
               </div>

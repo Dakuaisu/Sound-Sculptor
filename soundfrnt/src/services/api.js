@@ -45,8 +45,8 @@ export const api = {
       body: JSON.stringify({ ...features, selection }),
     }),
 
-  getTracks: (trackIds) =>
-    request('/tracks', { method: 'POST', body: JSON.stringify({ track_ids: trackIds }) }),
+  getTracks: (trackIds, signal) =>
+    request('/tracks', { method: 'POST', body: JSON.stringify({ track_ids: trackIds }), signal }),
 
   searchTracks: (query) =>
     request('/search-tracks', { method: 'POST', body: JSON.stringify({ query }) }),
