@@ -17,10 +17,19 @@ function rankedTracks(energy) {
 }
 
 export function makeDemoDraft(energy) {
-  return rankedTracks(energy).slice(0, 4)
+  const tracks = rankedTracks(energy).slice(0, 4)
+  return { tracks, history: tracks.map((track) => [track.id]) }
 }
 
-export function swapDemoTrack(tracks, id, energy) {
-  const replacement = rankedTracks(energy).find((track) => !tracks.some((item) => item.id === track.id))
-  return replacement ? tracks.map((track) => track.id === id ? replacement : track) : tracks
+export function swapDemoTrack(draft, index, energy) {
+  const { tracks, history } = draft
+  const eligible = rankedTracks(energy).filter((track) => !tracks.some((item) => item.id === track.id))
+  if (!eligible.length || !tracks[index]) return draft
+  const unseen = eligible.find((track) => !history[index].includes(track.id))
+  const replacement = unseen || eligible[0]
+  const seen = unseen ? history[index] : [tracks[index].id]
+  return {
+    tracks: tracks.map((track, i) => i === index ? replacement : track),
+    history: history.map((ids, i) => i === index ? [...seen, replacement.id] : ids),
+  }
 }
