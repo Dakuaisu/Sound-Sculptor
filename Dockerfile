@@ -39,8 +39,10 @@ COPY --from=frontend-build /app/soundfrnt/dist /usr/share/nginx/html
 # Copy nginx config
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Remove default nginx config that conflicts
-RUN rm -f /etc/nginx/sites-enabled/default
+# Remove the conflicting default site and route nginx logs to Docker.
+RUN rm -f /etc/nginx/sites-enabled/default && \
+    ln -sf /dev/stdout /var/log/nginx/access.log && \
+    ln -sf /dev/stderr /var/log/nginx/error.log
 
 # Copy entrypoint
 COPY docker-entrypoint.sh /docker-entrypoint.sh

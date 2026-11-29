@@ -1,19 +1,17 @@
 # Dependencies (will be installed fresh in container)
-node_modules/
-__pycache__/
-*.pyc
-venv/
-.venv/
+**/node_modules/
+**/__pycache__/
+**/*.pyc
+**/venv/
+**/.venv/
 
 # Environment files (injected at runtime)
-.env
-.env.local
-.env.*.local
+**/.env*
 
 # Build artifacts
-dist/
-build/
-.cache/
+**/dist/
+**/build/
+**/.cache
 
 # Version control
 .git/
@@ -32,6 +30,5 @@ Thumbs.db
 opencode.json
 
 # ML artifacts (mounted as volumes)
-*.pkl
-*.csv
-
+**/*.pkl
+**/*.csv

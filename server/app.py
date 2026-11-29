@@ -18,7 +18,7 @@ def create_app(config=None):
     Session(app)
 
     # Trust reverse proxy headers (nginx) so url_for generates correct URLs.
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=app.config['TRUSTED_PROXY_HOPS'], x_proto=1, x_host=1)
 
     from server.blueprints.auth import auth_bp
     from server.blueprints.playlist import playlist_bp

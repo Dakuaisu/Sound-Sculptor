@@ -63,6 +63,9 @@ class Config:
     AI_RATE_LIMIT = os.environ.get('AI_RATE_LIMIT', '5 per minute;50 per day')
     # In-memory limits are per gunicorn worker; use a shared store (e.g. Redis) to make them global.
     RATELIMIT_STORAGE_URI = os.environ.get('RATELIMIT_STORAGE_URI', 'memory://')
+    # Proxies whose X-Forwarded-For entry is trusted: the bundled nginx, plus any TLS proxy in front of it.
+    # A value above the real count lets clients pick the address the rate limit sees.
+    TRUSTED_PROXY_HOPS = int(os.environ.get('TRUSTED_PROXY_HOPS', '1'))
 
     FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://127.0.0.1:5173')
     # Must be registered verbatim in the Spotify dashboard. Spotify rejects

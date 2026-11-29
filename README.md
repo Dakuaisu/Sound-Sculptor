@@ -142,13 +142,22 @@ docker run -p 80:80 --env-file .env sound-sculptor
 Open http://127.0.0.1
 
 > **Note:** docker-compose mounts `./server/knn_index.pkl` into the container. Without it the AI flow still works, and `/api/predict` returns 503 with a startup warning telling you to build the index.
+> Starting compose before the index exists makes Docker create an empty directory at
+> `server/knn_index.pkl`; remove it (`rmdir server/knn_index.pkl`, with `sudo` on Linux) before
+> running `scripts/build_index.py`, which otherwise stops with that instruction.
 
 ### Deploying beyond your machine
 
 The image serves plain HTTP on port 80. Put it behind a TLS-terminating proxy, then:
 
 - set `SESSION_COOKIE_SECURE=1` so the session cookie is only sent over HTTPS;
-- set `FRONTEND_URL` and `SPOTIFY_REDIRECT_URI` to your `https://` origin.
+- for Docker Compose, set `COMPOSE_PUBLIC_ORIGIN` in `.env` to your `https://` origin
+  without a trailing slash. Compose derives the frontend URL and the OAuth callback
+  (`<origin>/api/callback`) from it. Without this setting it uses `http://127.0.0.1`;
+  for `docker run`, set `FRONTEND_URL` and `SPOTIFY_REDIRECT_URI` directly;
+- set `TRUSTED_PROXY_HOPS=2` (the bundled nginx plus your proxy) so the AI rate limits count
+  each client's address instead of your proxy's. Never set it higher than the number of proxies
+  that append to `X-Forwarded-For`, or clients can choose the address the limit sees.
 
 ### Spotify OAuth Setup
 
@@ -227,8 +236,8 @@ Sound-Sculptor/
 │   ├── requirements.txt
 │   ├── blueprints/
 │   │   ├── auth.py          # /api/connect, /api/callback, /api/me, /api/logout
-│   │   ├── playlist.py      # /api/predict, /api/create-playlist
-│   │   └── ai.py            # /api/ai/generate
+│   │   ├── playlist.py      # /api/predict, /api/tracks, /api/search-tracks, /api/create-playlist
+│   │   └── ai.py            # /api/ai/generate, /api/ai/alternatives, /api/ai/retry
 │   ├── services/
 │   │   ├── spotify.py       # OAuth + token management
 │   │   └── ml.py            # Build/load the KNN index, nearest-neighbour queries
