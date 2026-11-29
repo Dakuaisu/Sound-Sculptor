@@ -115,3 +115,47 @@ test('an aborted track lookup cannot trigger a late reconnect', async (t) => {
   await assert.rejects(request, { status: 401 })
   assert.equal(store.getState().reconnectRequired, false)
 })
+
+test('explicit logout clears tab draft and account results and invalidates an old save', async () => {
+  store.getState().setUser({ id: 'first-user' })
+  store.getState().startDraft(draft)
+  const { draftVersion, draft: savedDraft } = store.getState()
+  store.setState({ playlist: { playlist_id: 'old-result' } })
+  store.getState().requireReconnect()
+
+  store.getState().logout()
+  assert.equal(store.getState().draft, null)
+  assert.equal(store.getState().playlist, null)
+  assert.equal(store.getState().resumeDraft, false)
+  assert.equal(store.getState().reconnectRequired, false)
+  assert.equal(sessionStorage.getItem('sound-sculptor-draft'), null)
+  assert.equal(store.getState().completeSave(draftVersion, savedDraft, { playlist_id: 'late' }), false)
+  const { default: reloaded } = await import('./useStore.js?after-logout')
+  assert.equal(reloaded.getState().draft, null)
+})
+
+test('an earlier account request cannot reconnect or log out a later account', async (t) => {
+  store.getState().setUser({ id: 'first-user' })
+  let respond
+  t.mock.method(globalThis, 'fetch', () => new Promise((resolve) => { respond = resolve }))
+  const request = api.searchTracks('Example')
+  store.getState().logout()
+  store.getState().setUser({ id: 'second-user' })
+  respond(new Response('{"error":"Session ended."}', { status: 401 }))
+
+  await assert.rejects(request, { name: 'AbortError' })
+  assert.equal(store.getState().reconnectRequired, false)
+  assert.equal(store.getState().user.id, 'second-user')
+})
+
+test('a successful response from an earlier account is discarded after logout', async (t) => {
+  store.getState().setUser({ id: 'first-user' })
+  let respond
+  t.mock.method(globalThis, 'fetch', () => new Promise((resolve) => { respond = resolve }))
+  const request = api.searchTracks('Example')
+  store.getState().logout()
+  respond(new Response('{"tracks":[{"id":"old-account"}]}', { status: 200 }))
+
+  await assert.rejects(request, { name: 'AbortError' })
+  assert.equal(store.getState().draft, null)
+})

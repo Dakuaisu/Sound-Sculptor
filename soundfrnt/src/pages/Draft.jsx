@@ -36,9 +36,9 @@ export default function Draft() {
     setBusy(true)
     try {
       const response = await api.searchTracks(query)
-      setResults(response.tracks)
+      if (useStore.getState().draftVersion === draftVersion) setResults(response.tracks)
     } catch (error) {
-      setError(error.message)
+      if (useStore.getState().draftVersion === draftVersion) setError(error.message)
     } finally {
       setBusy(false)
     }
@@ -84,7 +84,7 @@ export default function Draft() {
         addToast({ title: 'Playlist saved', message: 'Your newer edits are still in this draft.' })
       }
     } catch (error) {
-      setError(error.message)
+      if (useStore.getState().draftVersion === draftVersion) setError(error.message)
     } finally {
       setBusy(false)
     }

@@ -24,11 +24,16 @@ const useStore = create(
       isAuthenticated: false,
       authReady: false,
       authError: null,
+      authVersion: 0,
       reconnectRequired: false,
       setUser: (user) => set({ user, isAuthenticated: !!user, authError: null }),
       setAuthReady: (v) => set({ authReady: v }),
       setAuthError: (authError) => set({ authError }),
-      logout: () => set({ user: null, isAuthenticated: false, authError: null }),
+      logout: () => set((state) => ({
+        user: null, isAuthenticated: false, authReady: true, authError: null,
+        authVersion: state.authVersion + 1, reconnectRequired: false,
+        draft: null, resumeDraft: false, draftVersion: state.draftVersion + 1, playlist: null,
+      })),
       requireReconnect: () => set((state) => ({
         user: null,
         isAuthenticated: false,

@@ -18,9 +18,9 @@ export default function useManualGeneration() {
 
   async function generate(settings, preserveName = false) {
     const id = ++request.current
-    const originalDraft = useStore.getState().draft
+    const { draft: originalDraft, authVersion } = useStore.getState()
     const path = window.location.pathname
-    const isCurrent = () => id === request.current && window.location.pathname === path
+    const isCurrent = () => id === request.current && window.location.pathname === path && useStore.getState().authVersion === authVersion
     setSubmitting(true)
     try {
       const draft = await generateManualDraft(settings, api, FEATURE_RANGES)

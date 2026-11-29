@@ -16,13 +16,15 @@ export function useAuthBootstrap() {
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
+    const version = useStore.getState().authVersion
+    const isCurrent = () => !controller.signal.aborted && useStore.getState().authVersion === version
     api
       .getUser(controller.signal)
-      .then((u) => { if (!controller.signal.aborted) setUser(u) })
+      .then((u) => { if (isCurrent()) setUser(u) })
       .catch((error) => {
-        if (!controller.signal.aborted && error.status === 403) setAuthError(error.message)
+        if (isCurrent() && error.status === 403) setAuthError(error.message)
       })
-      .finally(() => { if (!controller.signal.aborted) setAuthReady(true) })
+      .finally(() => { if (isCurrent()) setAuthReady(true) })
     return () => controller.abort()
   }, [enabled, setUser, setAuthReady, setAuthError])
 }

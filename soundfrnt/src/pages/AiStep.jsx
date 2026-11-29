@@ -55,7 +55,8 @@ export default function AiStep() {
     if (!value || pending.current) return
     const request = new AbortController()
     const path = window.location.pathname
-    const isCurrent = () => isCurrentGeneration(request, pending.current, path, window.location.pathname)
+    const { authVersion } = useStore.getState()
+    const isCurrent = () => isCurrentGeneration(request, pending.current, path, window.location.pathname) && useStore.getState().authVersion === authVersion
     pending.current = request
     setSubmitting(true)
     try {

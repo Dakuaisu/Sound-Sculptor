@@ -12,6 +12,7 @@ class ApiError extends Error {
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`
+  const authVersion = useStore.getState().authVersion
   const config = {
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -20,9 +21,10 @@ async function request(endpoint, options = {}) {
 
   const response = await fetch(url, config)
   const data = await response.json().catch(() => null)
+  const auth = useStore.getState()
+  if (auth.authVersion !== authVersion) throw new DOMException('Session changed', 'AbortError')
 
   if (!response.ok) {
-    const auth = useStore.getState()
     if (!config.signal?.aborted && shouldReconnect(response.status, endpoint, auth.isAuthenticated)) {
       auth.requireReconnect()
     }

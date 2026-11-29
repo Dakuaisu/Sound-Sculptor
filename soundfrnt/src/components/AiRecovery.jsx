@@ -9,6 +9,7 @@ export default function AiRecovery({ draft, draftVersion }) {
   const [choices, setChoices] = useState(null)
   const { setDraft, setError } = useStore()
   const batch = retryBatch(draft.songs)
+  const isCurrent = () => useStore.getState().draftVersion === draftVersion
 
   async function retryFailedSearches() {
     setPending('retry')
@@ -17,7 +18,7 @@ export default function AiRecovery({ draft, draftVersion }) {
       const current = useStore.getState()
       if (current.draftVersion === draftVersion) setDraft(applyRetryBatch(current.draft, batch, result.songs))
     } catch (error) {
-      setError(error.message)
+      if (isCurrent()) setError(error.message)
     } finally {
       setPending(null)
     }
@@ -28,9 +29,9 @@ export default function AiRecovery({ draft, draftVersion }) {
     setChoices(null)
     try {
       const result = await api.getAiAlternatives(song.title, song.artist)
-      setChoices({ index, tracks: result.tracks })
+      if (isCurrent()) setChoices({ index, tracks: result.tracks })
     } catch (error) {
-      setError(error.message)
+      if (isCurrent()) setError(error.message)
     } finally {
       setPending(null)
     }

@@ -32,12 +32,13 @@ export default function Header() {
   const avatarUrl = user?.images?.[0]?.url
 
   async function disconnect() {
+    const { authVersion } = useStore.getState()
     try {
       await api.logout()
       logout()
       navigate('/')
     } catch (err) {
-      setError(err.message)
+      if (useStore.getState().authVersion === authVersion) setError(err.message)
     }
   }
 
