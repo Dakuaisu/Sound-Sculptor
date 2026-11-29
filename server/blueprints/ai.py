@@ -3,6 +3,7 @@ import logging
 import re
 import unicodedata
 
+import requests
 from flask import Blueprint, request, current_app
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -17,13 +18,21 @@ ai_bp = Blueprint('ai', __name__, url_prefix='/api/ai')
 limiter = Limiter(key_func=get_remote_address)
 
 MAX_PROMPT_LEN = 500
+MAX_SONGS = 30
+ALTERNATIVES = 5
 SEARCH_LIMIT = 10  # Spotify's maximum for /search
 _CREDIT_SEPARATORS = re.compile(r'\s*(?:,|&|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\sx\s)\s*', re.IGNORECASE)
+_AND = re.compile(r'&|\+|\band\b', re.IGNORECASE)
+
+
+def _fold(text: str) -> str:
+    decomposed = unicodedata.normalize('NFKD', text)
+    return ''.join(c for c in decomposed if c.isalnum()).casefold()
 
 
 def _norm(name: str) -> str:
-    decomposed = unicodedata.normalize('NFKD', name)
-    return ''.join(c for c in decomposed if c.isalnum()).casefold()
+    """Case-, accent- and punctuation-insensitive form; '&', '+' and the word 'and' are equivalent."""
+    return _fold(_AND.sub(' ', name)) or _fold(name)
 
 
 def _artist_names(artist: str) -> set[str]:
@@ -49,19 +58,27 @@ def _pick_matching_track(items: list[dict], title: str, artist: str) -> dict | N
 
 
 def _match_songs(sp, songs: list[dict]) -> list[dict]:
-    """Look each song up on Spotify; report every song as matched / not_found / search_failed."""
+    """Look each song up on Spotify; report every song as matched / not_found / search_failed.
+
+    After a 429 the remaining songs are reported as search_failed without searching.
+    """
     results = []
+    rate_limited = False
     for song in songs:
         title, artist = song.get('title', '').strip(), song.get('artist', '').strip()
         entry = {'title': title, 'artist': artist, 'status': 'not_found', 'track': None}
         results.append(entry)
         if not title or not artist:
             continue
+        if rate_limited:
+            entry['status'] = 'search_failed'
+            continue
         try:
             found = sp.search(q=f'track:{title} artist:{artist}', type='track', limit=SEARCH_LIMIT)
-        except SpotifyException as exc:
+        except (SpotifyException, requests.RequestException) as exc:
             logger.warning('Spotify search failed for %r by %r: %s', title, artist, exc)
             entry['status'] = 'search_failed'
+            rate_limited = getattr(exc, 'http_status', None) == 429
             continue
         track = _pick_matching_track(found.get('tracks', {}).get('items', []), title, artist)
         if track:
@@ -119,67 +136,99 @@ def retry_search():
     return {'songs': _match_songs(get_spotify_client(), songs)}
 
 
-@ai_bp.route('/generate', methods=['POST'])
-@limiter.limit(lambda: current_app.config['AI_RATE_LIMIT'])
-def generate():
-    """Generate a playlist via OpenAI based on a text prompt."""
-    data = request.get_json(silent=True)
-    if not data or not data.get('prompt', '').strip():
-        return {'error': 'A non-empty prompt is required'}, 400
+def _ai_unconfigured():
+    if current_app.config.get('OPENAI_API_KEY') and current_app.config.get('OPENAI_MODEL'):
+        return None
+    logger.error('AI generation needs OPENAI_API_KEY and OPENAI_MODEL to be set')
+    return {'error': 'AI playlist generation is not configured'}, 503
 
-    prompt = data['prompt'].strip()
-    if len(prompt) > MAX_PROMPT_LEN:
-        return {'error': f'Prompt must be {MAX_PROMPT_LEN} characters or fewer'}, 400
 
-    api_key = current_app.config.get('OPENAI_API_KEY')
-    model = current_app.config.get('OPENAI_MODEL')
-    if not api_key or not model:
-        logger.error('AI generation needs OPENAI_API_KEY and OPENAI_MODEL to be set')
-        return {'error': 'AI playlist generation is not configured'}, 503
-
-    sp = get_spotify_client()  # PermissionError -> 401 via the central handler
-
-    # --- Ask OpenAI for song recommendations ---
+def _suggest(instructions: str, request_text: str):
+    """Ask the model for songs; returns ``(payload, None)`` or ``(None, error response)``."""
     try:
-        client = OpenAI(api_key=api_key, timeout=30)
+        # No SDK retries: retried 30 s calls would not fit gunicorn's 120 s worker timeout.
+        client = OpenAI(api_key=current_app.config['OPENAI_API_KEY'], timeout=30, max_retries=0)
         completion = client.chat.completions.create(
-            model=model,
+            model=current_app.config['OPENAI_MODEL'],
             messages=[
-                {
-                    'role': 'system',
-                    'content': (
-                        'You are a music recommendation assistant. Given a description, '
-                        'recommend 10-30 real, released songs that exist on Spotify, each with '
-                        'its primary credited artist, and suggest a creative playlist name.'
-                    ),
-                },
-                {
-                    'role': 'user',
-                    'content': f'Create a playlist that fits: {prompt}',
-                },
+                {'role': 'system', 'content': instructions},
+                {'role': 'user', 'content': request_text},
             ],
             max_completion_tokens=current_app.config['OPENAI_MAX_COMPLETION_TOKENS'],
             response_format={'type': 'json_schema', 'json_schema': PLAYLIST_SCHEMA},
         )
     except OpenAIError as exc:
         logger.warning('OpenAI request failed: %s', exc)
-        return {'error': 'The AI service is unavailable right now. Please try again.'}, 502
+        return None, ({'error': 'The AI service is unavailable right now. Please try again.'}, 502)
 
     message = completion.choices[0].message if completion.choices else None
     if message is None or message.refusal:
         logger.warning('AI declined the request: %s', getattr(message, 'refusal', None))
-        return {'error': "The AI couldn't create a playlist for that prompt. Try a different one."}, 502
+        return None, ({'error': "The AI couldn't create a playlist for that prompt. Try a different one."}, 502)
     try:
         payload = json.loads(message.content or '')
     except json.JSONDecodeError:
         # e.g. finish_reason == 'length' cuts the JSON off mid-way.
         logger.warning('AI returned invalid JSON (finish_reason=%s)', completion.choices[0].finish_reason)
-        return {'error': 'Could not read the AI recommendations. Try a different prompt.'}, 502
+        return None, ({'error': 'Could not read the AI recommendations. Try a different prompt.'}, 502)
 
-    songs = _songs_from_payload(payload)
-    if not songs:
+    if not _songs_from_payload(payload):
         logger.warning('AI response contained no usable songs')
-        return {'error': 'Could not read the AI recommendations. Try a different prompt.'}, 502
+        return None, ({'error': 'Could not read the AI recommendations. Try a different prompt.'}, 502)
+    return payload, None
+
+
+@ai_bp.route('/alternatives', methods=['POST'])
+@limiter.limit(lambda: current_app.config['AI_RATE_LIMIT'])
+def alternatives():
+    """Suggest up to ``ALTERNATIVES`` songs similar to one that was not found; nothing is added."""
+    songs = _songs_from_payload({'songs': [request.get_json(silent=True)]})
+    if not songs or len(songs[0]['title']) > 200 or len(songs[0]['artist']) > 200:
+        return {'error': 'Provide the title and artist of one song'}, 400
+    unconfigured = _ai_unconfigured()
+    if unconfigured:
+        return unconfigured
+
+    sp = get_spotify_client()  # SpotifyAuthError -> 401 via the central handler
+    payload, error = _suggest(
+        f'You are a music recommendation assistant. Recommend exactly {ALTERNATIVES} real, released songs '
+        'that exist on Spotify and are similar to the song the user names, each with its primary credited '
+        'artist. Do not include the named song itself. Also suggest a short playlist name.',
+        f'Suggest songs similar to "{songs[0]["title"]}" by {songs[0]["artist"]}.',
+    )
+    if error:
+        return error
+    statuses = _match_songs(sp, _songs_from_payload(payload)[:ALTERNATIVES])
+    tracks = list({e['track']['id']: e['track'] for e in statuses if e['status'] == 'matched'}.values())
+    return {'tracks': tracks, 'songs': statuses}
+
+
+@ai_bp.route('/generate', methods=['POST'])
+@limiter.limit(lambda: current_app.config['AI_RATE_LIMIT'])
+def generate():
+    """Generate a playlist via OpenAI based on a text prompt."""
+    data = request.get_json(silent=True)
+    prompt = data.get('prompt') if isinstance(data, dict) else None
+    if not isinstance(prompt, str) or not prompt.strip():
+        return {'error': 'A non-empty prompt is required'}, 400
+
+    prompt = prompt.strip()
+    if len(prompt) > MAX_PROMPT_LEN:
+        return {'error': f'Prompt must be {MAX_PROMPT_LEN} characters or fewer'}, 400
+    unconfigured = _ai_unconfigured()
+    if unconfigured:
+        return unconfigured
+
+    sp = get_spotify_client()  # SpotifyAuthError -> 401 via the central handler
+    payload, error = _suggest(
+        'You are a music recommendation assistant. Given a description, '
+        'recommend 10-30 real, released songs that exist on Spotify, each with '
+        'its primary credited artist, and suggest a creative playlist name.',
+        f'Create a playlist that fits: {prompt}',
+    )
+    if error:
+        return error
+    songs = _songs_from_payload(payload)[:MAX_SONGS]
     playlist_name = str(payload.get('playlist_name') or '').strip() or 'AI Generated Playlist'
 
     statuses = _match_songs(sp, songs)

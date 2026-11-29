@@ -61,6 +61,9 @@ export const api = {
   retryAiSearch: (songs) =>
     request('/ai/retry', { method: 'POST', body: JSON.stringify({ songs }) }),
 
+  getAiAlternatives: (title, artist) =>
+    request('/ai/alternatives', { method: 'POST', body: JSON.stringify({ title, artist }) }),
+
   generateAiPlaylist: (prompt) =>
     request('/ai/generate', {
       method: 'POST',

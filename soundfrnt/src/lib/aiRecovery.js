@@ -1,3 +1,17 @@
+// Matches the input bound on /api/ai/retry.
+const RETRY_LIMIT = 30
+
+export function retryBatch(songs) {
+  return songs.flatMap(({ title, artist, status }, index) =>
+    status === 'search_failed' ? [{ index, title, artist }] : []
+  ).slice(0, RETRY_LIMIT)
+}
+
+export function applyRetryBatch(draft, batch, results) {
+  return batch.reduce((current, { index }, i) =>
+    results[i] ? applyRetry(current, index, results[i]) : current, draft)
+}
+
 export function applyRetry(draft, index, result) {
   const original = draft.songs[index]
   if (original?.status !== 'search_failed' || original.title !== result.title || original.artist !== result.artist) return draft

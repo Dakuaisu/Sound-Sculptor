@@ -66,13 +66,16 @@ flowchart LR
   nearest-neighbour results are not guarantees that each track matches every target.
   The indexed catalog contains releases through December 18, 2020.
 - **AI:** `POST /api/ai/generate` asks the model for 10–30 songs under a strict JSON
-  schema, looks each one up on Spotify, keeps a hit only if its title and one of its
-  credited artists match (case, accents, punctuation and `feat.`/`&`/`,` credits are normalized),
-  and returns an editable draft without writing to Spotify. The response marks every
-  suggestion `matched`, `not_found` or `search_failed` and includes `match_rate`.
-  Retry a temporary search failure without regenerating the other songs. For a song
-  that was not found, request AI alternatives separately and choose one explicitly;
-  existing edits are retained and no alternative is inserted automatically.
+  schema, looks up at most 30 of them on Spotify, keeps a hit only if its title and one of its
+  credited artists match (case, accents, punctuation, `feat.`/`&`/`,` credits and
+  `&`/`+`/`and` are normalized), and returns an editable draft without writing to Spotify.
+  The response marks every suggestion `matched`, `not_found` or `search_failed` and includes
+  `match_rate`. After a Spotify rate-limit response the remaining songs are marked
+  `search_failed` instead of being searched. Retry a temporary search failure without
+  regenerating the other songs. For a song that was not found, `POST /api/ai/alternatives`
+  asks the model for 5 similar songs and searches only those (a separate rate-limit
+  bucket from generation); choose one explicitly. Existing edits are retained and no
+  alternative is inserted automatically.
 - **Review:** `POST /api/search-tracks` supplies replacement choices. The explicit
   save action sends the edited name and ordered track IDs to `POST /api/create-playlist`.
 

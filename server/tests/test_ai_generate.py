@@ -27,10 +27,12 @@ def _llm(*songs, name='Test Mix'):
 @pytest.fixture
 def fakes(app, monkeypatch):
     app.config.update(OPENAI_API_KEY='test-key', OPENAI_MODEL='test-model')
-    state = SimpleNamespace(llm_text='', refusal=None, search_results={}, create_calls=[], openai_kwargs=None)
+    state = SimpleNamespace(llm_text='', refusal=None, search_results={}, create_calls=[], openai_kwargs=None,
+                            client_kwargs=None)
 
     class FakeOpenAI:
-        def __init__(self, **_kwargs):
+        def __init__(self, **kwargs):
+            state.client_kwargs = kwargs
             self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
         def _create(self, **kwargs):
@@ -229,3 +231,80 @@ def test_does_not_send_temperature(client, fakes):
     fakes.llm_text = _llm(('Clocks', 'Coldplay'))
     client.post('/api/ai/generate', json={'prompt': 'x'})
     assert 'temperature' not in fakes.openai_kwargs
+
+
+def test_openai_client_does_not_retry(client, fakes):
+    fakes.llm_text = _llm(('Clocks', 'Coldplay'))
+    client.post('/api/ai/generate', json={'prompt': 'x'})
+    assert fakes.client_kwargs['max_retries'] == 0
+    assert fakes.client_kwargs['timeout'] == 30
+
+
+def test_network_error_on_one_search_keeps_the_rest_of_the_generation(client, fakes):
+    import requests
+    fakes.llm_text = _llm(('Clocks', 'Coldplay'), ('Halo', 'Beyonce'), ('Yellow', 'Coldplay'))
+    fakes.search_results = {
+        _q('Clocks', 'Coldplay'): [_track('c', 'Clocks', 'Coldplay')],
+        _q('Halo', 'Beyonce'): requests.exceptions.ReadTimeout('synthetic'),
+        _q('Yellow', 'Coldplay'): [_track('y', 'Yellow', 'Coldplay')],
+    }
+    resp = client.post('/api/ai/generate', json={'prompt': 'x'})
+    assert resp.status_code == 200
+    assert [s['status'] for s in resp.get_json()['songs']] == ['matched', 'search_failed', 'matched']
+
+
+def test_spotify_429_stops_the_remaining_searches(client, fakes):
+    from spotipy.exceptions import SpotifyException
+    songs = [(f'Song {i}', 'Artist') for i in range(5)]
+    fakes.llm_text = _llm(*songs)
+    fakes.search_results = {_q(*songs[0]): [_track('s0', 'Song 0', 'Artist')],
+                            _q(*songs[1]): SpotifyException(429, -1, 'Too many requests')}
+    resp = client.post('/api/ai/generate', json={'prompt': 'x'})
+    assert resp.status_code == 200
+    assert fakes.sp.search.call_count == 2
+    assert [s['status'] for s in resp.get_json()['songs']] == ['matched'] + ['search_failed'] * 4
+
+
+def test_generation_searches_at_most_30_songs(client, fakes):
+    fakes.llm_text = _llm(*[(f'Song {i}', 'Artist') for i in range(40)])
+    body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
+    assert fakes.sp.search.call_count == ai.MAX_SONGS == 30
+    assert body['total_requested'] == 30
+
+
+def test_alternatives_ask_for_five_songs_and_search_at_most_five(client, fakes):
+    fakes.llm_text = _llm(*[(f'Similar {i}', 'Artist') for i in range(8)])
+    fakes.search_results = {_q('Similar 0', 'Artist'): [_track('a0', 'Similar 0', 'Artist')]}
+    resp = client.post('/api/ai/alternatives', json={'title': 'Ghost Song', 'artist': 'Nobody Real'})
+    assert resp.status_code == 200
+    assert fakes.sp.search.call_count == ai.ALTERNATIVES == 5
+    system, user = (m['content'] for m in fakes.openai_kwargs['messages'])
+    assert 'exactly 5 ' in system
+    assert 'Ghost Song' in user and 'Nobody Real' in user
+    assert resp.get_json()['tracks'] == [{'id': 'a0', 'name': 'Similar 0', 'artist': 'Artist'}]
+
+
+def test_alternatives_reject_a_missing_song(client, fakes):
+    assert client.post('/api/ai/alternatives', json={'title': 'Only a title'}).status_code == 400
+    assert fakes.openai_kwargs is None
+
+
+def test_alternatives_do_not_use_up_the_generation_limit(app, client, fakes):
+    app.config['AI_RATE_LIMIT'] = '1 per minute'
+    fakes.llm_text = _llm(('Clocks', 'Coldplay'))
+    assert client.post('/api/ai/generate', json={'prompt': 'x'}).status_code == 200
+    assert client.post('/api/ai/alternatives', json={'title': 'T', 'artist': 'A'}).status_code == 200
+    assert client.post('/api/ai/alternatives', json={'title': 'T', 'artist': 'A'}).status_code == 429
+
+
+@pytest.mark.parametrize('suggested, credited', [
+    (('Mrs. Robinson', 'Simon and Garfunkel'), ('Mrs. Robinson', 'Simon & Garfunkel')),
+    (('Dog Days Are Over', 'Florence and the Machine'), ('Dog Days Are Over', 'Florence + The Machine')),
+    (('September', 'Earth, Wind and Fire'), ('September', 'Earth, Wind & Fire')),
+    (('Rock & Roll', 'Led Zeppelin'), ('Rock and Roll', 'Led Zeppelin')),
+])
+def test_and_ampersand_and_plus_are_equivalent(client, fakes, suggested, credited):
+    fakes.llm_text = _llm(suggested)
+    fakes.search_results = {_q(*suggested): [_track('t', *credited)]}
+    body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
+    assert body['songs'][0]['status'] == 'matched'
