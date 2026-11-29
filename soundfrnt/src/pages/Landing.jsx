@@ -107,7 +107,7 @@ const FEATURES = [
   {
     icon: Sparkles,
     title: 'Describe it in words',
-    body: 'Type a vibe — "rainy day lo-fi for coding" — and our AI composes a tracklist, then finds every song on Spotify.',
+    body: 'Type a vibe — "rainy day lo-fi for coding" — and our AI composes a tracklist, then checks for matches on Spotify.',
   },
   {
     icon: SlidersHorizontal,

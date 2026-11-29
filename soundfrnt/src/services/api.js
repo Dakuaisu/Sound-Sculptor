@@ -64,10 +64,11 @@ export const api = {
   getAiAlternatives: (title, artist) =>
     request('/ai/alternatives', { method: 'POST', body: JSON.stringify({ title, artist }) }),
 
-  generateAiPlaylist: (prompt) =>
+  generateAiPlaylist: (prompt, signal) =>
     request('/ai/generate', {
       method: 'POST',
       body: JSON.stringify({ prompt }),
+      signal,
     }),
 }
 

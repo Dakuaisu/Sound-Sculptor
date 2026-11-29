@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowRight, Shuffle, Sparkles, ArrowLeft } from 'lucide-react'
@@ -8,6 +8,7 @@ import Badge from '@/components/ui/Badge'
 import { GenerationLoader } from '@/components/ui/Loader'
 import useStore from '@/stores/useStore'
 import api from '@/services/api'
+import { isCurrentGeneration, shouldSubmitPrompt } from '@/lib/aiPrompt'
 import { staggerContainer, staggerItem } from '@/lib/motion'
 
 const SUGGESTIONS = [
@@ -32,9 +33,15 @@ const STAGES = [
 
 export default function AiStep() {
   const navigate = useNavigate()
-  const { setDraft, setError } = useStore()
+  const { startDraft, setError } = useStore()
   const [prompt, setPrompt] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const pending = useRef(null)
+
+  useLayoutEffect(() => () => {
+    pending.current?.abort()
+    pending.current = null
+  }, [])
 
   const shown = SUGGESTIONS.slice(0, 6)
 
@@ -45,15 +52,22 @@ export default function AiStep() {
 
   async function handleSubmit() {
     const value = prompt.trim()
-    if (!value) return
+    if (!value || pending.current) return
+    const request = new AbortController()
+    const path = window.location.pathname
+    const isCurrent = () => isCurrentGeneration(request, pending.current, path, window.location.pathname)
+    pending.current = request
     setSubmitting(true)
     try {
-      const result = await api.generateAiPlaylist(value)
-      setDraft({ ...result, source: 'ai' })
+      const result = await api.generateAiPlaylist(value, request.signal)
+      if (!isCurrent()) return
+      startDraft({ ...result, source: 'ai' })
       navigate('/draft')
     } catch (err) {
-      setError(err.message)
-      setSubmitting(false)
+      if (isCurrent() && err.status !== 401) setError(err.message)
+    } finally {
+      if (isCurrent()) setSubmitting(false)
+      if (pending.current === request) pending.current = null
     }
   }
 
@@ -90,7 +104,7 @@ export default function AiStep() {
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (shouldSubmitPrompt(e)) {
                 e.preventDefault()
                 handleSubmit()
               }
