@@ -9,13 +9,16 @@ const ranges = {
 
 function fakeClient(results) {
   const calls = []
+  const lookups = []
   return {
     calls,
+    lookups,
     async predict(features, selection) {
       calls.push({ features, selection })
       return results[calls.length - 1]
     },
     async getTracks(ids) {
+      lookups.push(ids)
       return {
         tracks: ids.filter((id) => id !== 'missing').map((id) => ({ id, name: `Song ${id}`, artist: 'Artist' })),
         unavailable_ids: ids.filter((id) => id === 'missing'),
@@ -37,19 +40,31 @@ test('mood settings blend presets and use neutral defaults without a mood', () =
   assert.equal(calm.selection, 'closest')
 })
 
-test('manual generation snapshots preview settings and resolves selected and candidate tracks', async () => {
+test('manual generation snapshots preview settings and looks up only the selected tracks', async () => {
   const settings = createMoodSettings(['Calm'], false)
   const client = fakeClient([{ recommended_song_ids: ['a', 'missing'], candidate_song_ids: ['a', 'b', 'missing'] }])
   const draft = await generateManualDraft(settings, client, ranges)
 
   assert.equal(client.calls[0].features.energy, 0.25)
   assert.equal(client.calls[0].selection, 'closest')
+  assert.deepEqual(client.lookups, [['a', 'missing']])
   assert.deepEqual(draft.tracks.map((track) => track.id), ['a'])
   assert.deepEqual(draft.candidates.map((track) => track.id), ['b'])
   assert.deepEqual(draft.unavailableIds, ['missing'])
   assert.deepEqual(draft.generationSettings, settings)
   settings.sliders.energy = 90
   assert.equal(draft.generationSettings.sliders.energy, 25)
+})
+
+test('selected tracks are looked up in requests of at most 50 IDs', async () => {
+  const ids = Array.from({ length: 60 }, (_, index) => `t${index}`)
+  const client = fakeClient([{ recommended_song_ids: ids, candidate_song_ids: [...ids, 'spare'] }])
+  const draft = await generateManualDraft(createMoodSettings(['Calm'], false), client, ranges)
+
+  assert.deepEqual(client.lookups.map((batch) => batch.length), [50, 10])
+  assert.deepEqual(client.lookups.flat(), ids)
+  assert.equal(draft.tracks.length, 60)
+  assert.deepEqual(draft.candidates.map((track) => track.id), ['spare'])
 })
 
 test('journey generation preserves ordered stages, per-stage settings, and first occurrence of duplicate tracks', async () => {

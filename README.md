@@ -58,8 +58,10 @@ flowchart LR
   same scaler the index was built with and queries up to three times `PREDICT_N`
   (default 20) candidates. **Closest** uses the nearest tracks; **More variety**
   spreads selections through that pool, trading some closeness for variety. Unused
-  candidates can replace individual draft tracks. `POST /api/tracks` resolves their Spotify metadata for the draft;
-  unavailable tracks are reported and left out.
+  candidates can replace individual draft tracks. `POST /api/tracks` resolves Spotify metadata
+  with one Get Track request (`GET /tracks/{id}`) per track, at most 50 per call, because Get
+  Several Tracks is removed for Development Mode apps. A preview looks up only its draft tracks;
+  a candidate is looked up when it is swapped in. Unavailable tracks are reported and left out.
   Controls display the requested target in BPM, dB, or a normalized percentage;
   nearest-neighbour results are not guarantees that each track matches every target.
   The indexed catalog contains releases through December 18, 2020.

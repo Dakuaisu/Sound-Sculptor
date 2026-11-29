@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { removeTrack, replaceTrack, swapCandidate } from './draft.js'
+import { nextCandidate, removeTrack, replaceTrack, swapCandidate } from './draft.js'
 
 const tracks = [
   { id: 'a', name: 'First', artist: 'A' },
@@ -26,6 +26,16 @@ test('candidate swap consumes an unused replacement without changing neighbours'
   const result = swapCandidate(tracks, 'b', candidates)
   assert.deepEqual(result.tracks.map((track) => track.id), ['a', 'x', 'c'])
   assert.deepEqual(result.candidates.map((track) => track.id), ['a', 'y'])
+})
+
+test('a looked-up candidate replaces the track and keeps its journey stage', () => {
+  const staged = [{ ...tracks[0], stage: 'Calm' }, { ...tracks[1], stage: 'Happy' }]
+  const candidates = [{ id: 'x', stage: 'Happy' }, { id: 'y', stage: 'Calm' }]
+  assert.deepEqual(nextCandidate(staged, 'a', candidates), { id: 'y', stage: 'Calm' })
+
+  const result = swapCandidate(staged, 'a', candidates, { id: 'y', name: 'Looked up', artist: 'Y' })
+  assert.deepEqual(result.tracks[0], { id: 'y', name: 'Looked up', artist: 'Y', stage: 'Calm' })
+  assert.deepEqual(result.candidates, [{ id: 'x', stage: 'Happy' }])
 })
 
 test('journey swaps stay within the selected track stage', () => {

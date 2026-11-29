@@ -1,6 +1,9 @@
 import { sliderTarget } from './featureValues.js'
 import { combineStageResults } from './journey.js'
 
+// Matches MAX_TRACK_LOOKUPS in server/blueprints/playlist.py.
+const TRACK_LOOKUP_BATCH = 50
+
 export const MOOD_PRESET = {
   Happy: { danceability: 72, energy: 68, loudness: 62, acousticness: 35, instrumentalness: 15, tempo: 62, liveness: 30 },
   Sad: { danceability: 30, energy: 25, loudness: 35, acousticness: 70, instrumentalness: 35, tempo: 35, liveness: 25 },
@@ -44,8 +47,14 @@ export async function generateManualDraft(settings, client, ranges) {
   const combined = combineStageResults(stages)
   if (!combined.selected.length) throw new Error('No songs matched your settings. Try widening a few sliders.')
 
-  const ids = [...new Set([...combined.selected, ...combined.candidates].map((entry) => entry.id))]
-  const { tracks: pool, unavailable_ids: unavailable } = await client.getTracks(ids)
+  const ids = combined.selected.map((entry) => entry.id)
+  const pool = []
+  const unavailable = []
+  for (let start = 0; start < ids.length; start += TRACK_LOOKUP_BATCH) {
+    const result = await client.getTracks(ids.slice(start, start + TRACK_LOOKUP_BATCH))
+    pool.push(...result.tracks)
+    unavailable.push(...result.unavailable_ids)
+  }
   const resolve = (entries) => entries.map((entry) => {
     const track = pool.find((item) => item.id === entry.id)
     return track && (entry.stage ? { ...track, stage: entry.stage } : track)
@@ -56,8 +65,8 @@ export async function generateManualDraft(settings, client, ranges) {
     playlist_name: moodPart ? `${moodPart} ${isJourney ? 'Journey' : 'Sculpt'}` : 'Sound Sculptor Mix',
     source: 'manual',
     tracks: resolve(combined.selected),
-    candidates: resolve(combined.candidates),
-    unavailableIds: unavailable.filter((id) => combined.selected.some((entry) => entry.id === id)),
+    candidates: combined.candidates,
+    unavailableIds: unavailable,
     targetFeatures: isJourney ? null : stages[0].features,
     journeyStages: isJourney ? stages.map(({ mood, features }) => ({ mood, features })) : null,
     selection: snapshot.selection,

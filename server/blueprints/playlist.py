@@ -1,13 +1,18 @@
 import math
+import re
 
 from flask import Blueprint, current_app, request, jsonify
+from spotipy.exceptions import SpotifyException
 
-from server.services.spotify import get_spotify_client, create_playlist_with_tracks
+from server.services.spotify import get_spotify_client, get_token, create_playlist_with_tracks
 from server.services.ml import predict_songs, FEATURE_KEYS
 
 playlist_bp = Blueprint('playlist', __name__, url_prefix='/api')
 
 MAX_TRACKS = 10000
+# Each ID costs one GET /tracks/{id}: GET /tracks?ids= is removed for Development Mode apps.
+MAX_TRACK_LOOKUPS = 50
+_SPOTIFY_ID = re.compile(r'[0-9A-Za-z]{22}')
 
 # Min/max of each feature among indexed tracks (tempo 0 rows excluded); must equal soundfrnt/src/lib/featureRanges.json.
 FEATURE_RANGES = {
@@ -21,16 +26,27 @@ FEATURE_RANGES = {
 }
 
 
+def _json_object():
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else None
+
+
+def _spotify_ids(ids):
+    return all(isinstance(track_id, str) and _SPOTIFY_ID.fullmatch(track_id) for track_id in ids)
+
+
 @playlist_bp.route('/predict', methods=['POST'])
 def predict():
     """Accept audio feature sliders and return recommended track IDs.
 
-    A missing model artifact raises ``FileNotFoundError`` (→ 503) and any other
-    failure surfaces as a 500 via the central error handlers.
+    Requires a connected session (``SpotifyAuthError`` → 401). A missing model
+    artifact raises ``FileNotFoundError`` (→ 503) and any other failure surfaces
+    as a 500 via the central error handlers.
     """
-    data = request.get_json(silent=True)
+    get_token()
+    data = _json_object()
     if not data:
-        return {'error': 'Request body must be JSON'}, 400
+        return {'error': 'Request body must be a JSON object'}, 400
 
     missing = [k for k in FEATURE_KEYS if k not in data]
     if missing:
@@ -69,28 +85,27 @@ def _track_details(track):
 
 @playlist_bp.route('/tracks', methods=['POST'])
 def track_details():
-    data = request.get_json(silent=True) or {}
+    data = _json_object() or {}
     ids = data.get('track_ids')
-    if not isinstance(ids, list) or not ids or len(ids) > MAX_TRACKS:
-        return {'error': 'track_ids must be a non-empty list'}, 400
-    if not all(isinstance(track_id, str) and track_id for track_id in ids):
-        return {'error': 'track_ids must contain only non-empty strings'}, 400
+    if not isinstance(ids, list) or not ids or len(ids) > MAX_TRACK_LOOKUPS:
+        return {'error': f'track_ids must be a non-empty list of at most {MAX_TRACK_LOOKUPS} IDs'}, 400
+    if not _spotify_ids(ids):
+        return {'error': 'track_ids must contain only Spotify track IDs'}, 400
     sp = get_spotify_client()
     tracks, unavailable = [], []
-    for start in range(0, len(ids), 50):
-        batch = ids[start:start + 50]
-        found = sp.tracks(batch)['tracks']
-        for track_id, track in zip(batch, found):
-            if track:
-                tracks.append(_track_details(track))
-            else:
-                unavailable.append(track_id)
+    for track_id in ids:
+        try:
+            tracks.append(_track_details(sp.track(track_id)))
+        except SpotifyException as exc:
+            if exc.http_status not in (400, 404):
+                raise
+            unavailable.append(track_id)
     return {'tracks': tracks, 'unavailable_ids': unavailable}
 
 
 @playlist_bp.route('/search-tracks', methods=['POST'])
 def search_tracks():
-    data = request.get_json(silent=True) or {}
+    data = _json_object() or {}
     query = data.get('query')
     if not isinstance(query, str) or not query.strip() or len(query) > 200:
         return {'error': 'A search query of up to 200 characters is required'}, 400
@@ -102,23 +117,23 @@ def search_tracks():
 @playlist_bp.route('/create-playlist', methods=['POST'])
 def create_playlist():
     """Create a Spotify playlist from a validated list of track IDs."""
-    data = request.get_json(silent=True)
+    data = _json_object()
     if not data:
-        return {'error': 'Request body must be JSON'}, 400
+        return {'error': 'Request body must be a JSON object'}, 400
 
     track_ids = data.get('track_ids')
     name = data.get('name', 'Sound Sculptor Playlist')
 
     if not isinstance(track_ids, list) or not track_ids:
         return {'error': 'track_ids is required and must be a non-empty list'}, 400
-    if not all(isinstance(t, str) and t for t in track_ids):
-        return {'error': 'track_ids must contain only non-empty strings'}, 400
+    if not _spotify_ids(track_ids):
+        return {'error': 'track_ids must contain only Spotify track IDs'}, 400
     if len(track_ids) > MAX_TRACKS:
         return {'error': f'track_ids exceeds the maximum of {MAX_TRACKS}'}, 400
     if not isinstance(name, str) or not name.strip():
         name = 'Sound Sculptor Playlist'
 
-    sp = get_spotify_client()  # PermissionError -> 401 via the central handler
+    sp = get_spotify_client()  # SpotifyAuthError -> 401 via the central handler
     playlist = create_playlist_with_tracks(sp, name, track_ids)
 
     return {
