@@ -308,3 +308,28 @@ def test_and_ampersand_and_plus_are_equivalent(client, fakes, suggested, credite
     fakes.search_results = {_q(*suggested): [_track('t', *credited)]}
     body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
     assert body['songs'][0]['status'] == 'matched'
+
+
+@pytest.mark.parametrize('suggested, credited', [
+    ('You and I', 'You I'),
+    ('You & I', 'You I'),
+    ('You I', 'You + I'),
+])
+def test_conjunction_is_not_dropped_from_title_matching(client, fakes, suggested, credited):
+    fakes.llm_text = _llm((suggested, 'Sample Artist'))
+    fakes.search_results = {_q(suggested, 'Sample Artist'): [_track('wrong', credited, 'Sample Artist')]}
+    body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
+    assert body['tracks'] == []
+    assert body['songs'][0]['status'] == 'not_found'
+
+
+@pytest.mark.parametrize('suggested, credited', [
+    ('You and I', 'You & I'),
+    ('You + I', 'You and I'),
+    ('Rock & Roll', 'Rock + Roll'),
+])
+def test_conjunction_variants_still_match_titles(client, fakes, suggested, credited):
+    fakes.llm_text = _llm((suggested, 'Sample Artist'))
+    fakes.search_results = {_q(suggested, 'Sample Artist'): [_track('right', credited, 'Sample Artist')]}
+    body = client.post('/api/ai/generate', json={'prompt': 'x'}).get_json()
+    assert [track['id'] for track in body['tracks']] == ['right']

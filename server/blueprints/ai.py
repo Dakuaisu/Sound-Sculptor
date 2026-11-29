@@ -32,7 +32,7 @@ def _fold(text: str) -> str:
 
 def _norm(name: str) -> str:
     """Case-, accent- and punctuation-insensitive form; '&', '+' and the word 'and' are equivalent."""
-    return _fold(_AND.sub(' ', name)) or _fold(name)
+    return _fold(_AND.sub('and', name))
 
 
 def _artist_names(artist: str) -> set[str]:
