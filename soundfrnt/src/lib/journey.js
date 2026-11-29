@@ -6,10 +6,6 @@ export function moveStage(stages, index, direction) {
   return reordered
 }
 
-export function updateStage(stages, mood, sliders) {
-  return { ...stages, [mood]: sliders }
-}
-
 export function combineStageResults(stages) {
   const selected = []
   const seen = new Set()

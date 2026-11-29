@@ -1,4 +1,14 @@
+import { shouldReconnect } from '../lib/auth.js'
+import useStore from '../stores/useStore.js'
+
 const API_BASE = '/api'
+
+class ApiError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`
@@ -12,8 +22,12 @@ async function request(endpoint, options = {}) {
   const data = await response.json().catch(() => null)
 
   if (!response.ok) {
+    const auth = useStore.getState()
+    if (!config.signal?.aborted && shouldReconnect(response.status, endpoint, auth.isAuthenticated)) {
+      auth.requireReconnect()
+    }
     const message = data?.error || `Request failed with status ${response.status}`
-    throw new Error(message)
+    throw new ApiError(message, response.status)
   }
 
   return data
@@ -21,7 +35,7 @@ async function request(endpoint, options = {}) {
 
 export const api = {
   // Auth
-  getUser: () => request('/me'),
+  getUser: (signal) => request('/me', { signal }),
   logout: () => request('/logout', { method: 'POST' }),
 
   // Playlist generation (ML-based)

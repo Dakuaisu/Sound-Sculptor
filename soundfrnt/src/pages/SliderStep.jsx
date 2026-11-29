@@ -28,12 +28,11 @@ const STAGES = ['Reading your settings…', 'Searching the index…', 'Selecting
 
 export default function SliderStep() {
   const navigate = useNavigate()
-  const { draft, sliders, selectedMoods, journeyMode, journeySliders } = useStore()
+  const { draft, selectedMoods, journeyMode } = useStore()
   const isFineTuning = draft?.source === 'manual'
   const [settings, setSettings] = useState(() => {
     if (isFineTuning && draft.generationSettings) return structuredClone(draft.generationSettings)
-    const initial = createMoodSettings(selectedMoods, journeyMode)
-    return { ...initial, sliders: { ...sliders }, journeySliders: { ...initial.journeySliders, ...journeySliders } }
+    return createMoodSettings(selectedMoods, journeyMode)
   })
   const { generate, submitting } = useManualGeneration()
   const [activeMood, setActiveMood] = useState(settings.selectedMoods[0])

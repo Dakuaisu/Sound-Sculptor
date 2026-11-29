@@ -30,7 +30,7 @@ export default function useManualGeneration() {
         return
       }
       if (preserveName && originalDraft?.source === 'manual') draft.playlist_name = originalDraft.playlist_name
-      useStore.getState().setDraft(draft)
+      useStore.getState().startDraft(draft)
       navigate('/draft')
     } catch (error) {
       if (isCurrent()) useStore.getState().setError(error.message)

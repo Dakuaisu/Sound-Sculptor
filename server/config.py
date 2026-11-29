@@ -10,6 +10,16 @@ DEV_SECRET_KEY = 'dev-fallback-change-me'
 PLACEHOLDER_SECRET_KEYS = {DEV_SECRET_KEY, 'change-me-to-a-random-string'}
 
 
+def _private_dir(path):
+    """Create ``path`` with mode 0700; refuse one owned by another user, since sessions are unpickled from it."""
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    if hasattr(os, 'getuid'):
+        if os.stat(path).st_uid != os.getuid():
+            raise RuntimeError(f'Session directory {path} belongs to another user; set SESSION_DIR to a private directory')
+        os.chmod(path, 0o700)
+    return path
+
+
 def _flag(name, default=False):
     """Read a boolean-ish environment variable."""
     val = os.environ.get(name)
@@ -36,7 +46,7 @@ class Config:
     SESSION_TYPE = 'cachelib'
     SESSION_PERMANENT = False
     SESSION_CACHELIB = FileSystemCache(
-        os.environ.get('SESSION_DIR', os.path.join(tempfile.gettempdir(), 'sound-sculptor-sessions')),
+        _private_dir(os.environ.get('SESSION_DIR', os.path.join(tempfile.gettempdir(), 'sound-sculptor-sessions'))),
         mode=0o600,
     )
 

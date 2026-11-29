@@ -5,6 +5,7 @@ import Toaster from '@/components/ui/Toaster'
 import { Loader } from '@/components/ui/Loader'
 import { useAuthBootstrap } from '@/hooks/useAuth'
 import useStore from '@/stores/useStore'
+import { authDestination, isReconnectPage } from '@/lib/auth'
 
 import Landing from './pages/Landing'
 import About from './pages/About'
@@ -38,6 +39,17 @@ function RequireAuth({ children }) {
 
 export default function App() {
   useAuthBootstrap()
+  const location = useLocation()
+  const destination = useStore((s) => authDestination(s, location))
+  const reconnectArrived = useStore((s) => s.reconnectRequired && isReconnectPage(location))
+  const draftResumed = useStore((s) => s.resumeDraft && s.authReady && s.isAuthenticated && location.pathname === '/draft')
+
+  useEffect(() => {
+    if (reconnectArrived) useStore.getState().acknowledgeReconnect()
+    if (draftResumed) useStore.getState().acknowledgeDraftResume()
+  }, [reconnectArrived, draftResumed])
+
+  if (destination) return <Navigate to={destination} replace />
 
   return (
     <>

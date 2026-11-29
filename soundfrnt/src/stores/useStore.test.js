@@ -1,0 +1,91 @@
+import test, { beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { authDestination, connectMessage } from '../lib/auth.js'
+
+function mockStorage(name) {
+  const values = new Map()
+  Object.defineProperty(globalThis, name, { configurable: true, value: {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  } })
+}
+
+mockStorage('localStorage')
+mockStorage('sessionStorage')
+const { default: store } = await import('./useStore.js')
+const { default: api } = await import('../services/api.js')
+
+const location = (pathname, search = '') => ({ pathname, search })
+const draft = { playlist_name: ' Edited mix ', source: 'ai', tracks: [{ id: 'a', name: 'Example', artist: 'Synthetic' }] }
+
+beforeEach(() => {
+  store.getState().startOver()
+  store.getState().logout()
+  store.getState().acknowledgeReconnect()
+})
+
+test('an expired action redirects to Connect and the draft resumes after OAuth reload in this tab', async (t) => {
+  store.getState().setUser({ id: 'synthetic' })
+  store.getState().startDraft(draft)
+  t.mock.method(globalThis, 'fetch', async () => new Response('{"error":"Session ended."}', { status: 401 }))
+  await assert.rejects(api.searchTracks('Example'), { message: 'Session ended.', status: 401 })
+
+  assert.equal(store.getState().user, null)
+  assert.equal(store.getState().isAuthenticated, false)
+  assert.equal(authDestination(store.getState(), location('/draft')), '/connect?error=session')
+  assert.match(connectMessage('?error=session', null), /Spotify session ended/)
+  assert.equal(authDestination(store.getState(), location('/connect', '?error=session')), null)
+
+  const { default: reloaded } = await import('./useStore.js?oauth-return')
+  assert.deepEqual(reloaded.getState().draft, draft)
+  assert.equal(authDestination(reloaded.getState(), location('/choice')), null)
+  reloaded.getState().setUser({ id: 'synthetic' })
+  reloaded.getState().setAuthReady(true)
+  assert.equal(authDestination(reloaded.getState(), location('/choice')), '/draft')
+  reloaded.getState().acknowledgeDraftResume()
+  assert.equal(authDestination(reloaded.getState(), location('/choice')), null)
+})
+
+test('anonymous bootstrap is quiet and a 403 retains its reason without ending a session', async (t) => {
+  const refused = 'This Spotify account must be added in the Developer Dashboard.'
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 401 }))
+  await assert.rejects(api.getUser(), { status: 401 })
+  assert.equal(authDestination(store.getState(), location('/')), null)
+  assert.equal(connectMessage('', null), null)
+
+  fetch.mock.mockImplementation(async () => new Response(JSON.stringify({ error: refused }), { status: 403 }))
+  await assert.rejects(api.getUser(), (error) => {
+    assert.equal(error.status, 403)
+    assert.equal(connectMessage('', error.message), refused)
+    return true
+  })
+  assert.equal(store.getState().reconnectRequired, false)
+  const reasons = ['denied', 'state', 'token'].map((code) => connectMessage(`?error=${code}`, null))
+  assert.ok(reasons.every(Boolean))
+  assert.equal(new Set(reasons).size, 3)
+  assert.equal(connectMessage('?error=unknown', null), null)
+})
+
+test('a stale save cannot clear a newer draft; a successful save clears the saved draft across reload', async () => {
+  store.getState().startDraft({ ...draft, playlist_name: 'Old draft' })
+  const old = store.getState()
+  store.getState().startDraft(draft)
+  assert.equal(store.getState().completeSave(old.draftVersion, old.draft, {}), false)
+  assert.equal(store.getState().draft, draft)
+
+  const { draftVersion } = store.getState()
+  assert.equal(store.getState().completeSave(draftVersion, draft, { playlist_id: 'saved-test' }), true)
+  assert.equal(store.getState().playlist.playlist_name, 'Edited mix')
+  assert.equal(store.getState().playlist.playlist_id, 'saved-test')
+  assert.equal(store.getState().draft, null)
+  const { default: reloaded } = await import('./useStore.js?after-save')
+  assert.equal(reloaded.getState().draft, null)
+
+  store.getState().startDraft(draft)
+  store.getState().toggleMood('Calm')
+  store.getState().startOver()
+  assert.equal(store.getState().draft, null)
+  assert.equal(store.getState().playlist, null)
+  assert.deepEqual(store.getState().selectedMoods, [])
+})

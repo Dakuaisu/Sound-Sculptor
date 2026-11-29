@@ -6,6 +6,7 @@ import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import { Loader } from '@/components/ui/Loader'
 import useStore from '@/stores/useStore'
+import { connectMessage } from '@/lib/auth'
 import { fadeUp } from '@/lib/motion'
 
 function SpotifyGlyph({ className }) {
@@ -25,8 +26,9 @@ const PERMS = [
 export default function Connect() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isAuthenticated, authReady } = useStore()
+  const { isAuthenticated, authReady, authError } = useStore()
   const from = location.state?.from || '/choice'
+  const message = connectMessage(location.search, authError)
 
   useEffect(() => {
     if (authReady && isAuthenticated) navigate(from, { replace: true })
@@ -51,6 +53,7 @@ export default function Connect() {
           </div>
 
           <div className="px-8 pb-8">
+            {message && <p role="alert" className="mb-5 rounded-md bg-danger-bg p-3 text-body-sm text-text-1">{message}</p>}
             <ul className="mb-7 space-y-3">
               {PERMS.map((perm) => (
                 <li key={perm} className="flex items-start gap-3 text-body-sm text-text-2">

@@ -4,24 +4,25 @@ import api from '@/services/api'
 import useStore from '@/stores/useStore'
 
 /**
- * Hydrate auth state once on app boot. Failure simply means "not connected".
- * Does not change any backend contract — reuses GET /api/me.
+ * Hydrate auth on app boot. A Spotify refusal stays visible on Connect even
+ * when a protected route redirects there after the OAuth callback.
  */
 export function useAuthBootstrap() {
   const enabled = useLocation().pathname !== '/demo'
   const setUser = useStore((s) => s.setUser)
   const setAuthReady = useStore((s) => s.setAuthReady)
+  const setAuthError = useStore((s) => s.setAuthError)
 
   useEffect(() => {
     if (!enabled) return
-    let active = true
+    const controller = new AbortController()
     api
-      .getUser()
-      .then((u) => active && setUser(u))
-      .catch(() => {})
-      .finally(() => active && setAuthReady(true))
-    return () => {
-      active = false
-    }
-  }, [enabled, setUser, setAuthReady])
+      .getUser(controller.signal)
+      .then((u) => { if (!controller.signal.aborted) setUser(u) })
+      .catch((error) => {
+        if (!controller.signal.aborted && error.status === 403) setAuthError(error.message)
+      })
+      .finally(() => { if (!controller.signal.aborted) setAuthReady(true) })
+    return () => controller.abort()
+  }, [enabled, setUser, setAuthReady, setAuthError])
 }

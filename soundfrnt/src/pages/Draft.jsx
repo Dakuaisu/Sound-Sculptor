@@ -13,7 +13,7 @@ import useStore from '@/stores/useStore'
 
 export default function Draft() {
   const navigate = useNavigate()
-  const { draft, setDraft, setPlaylist, setError, addToast } = useStore()
+  const { draft, draftVersion, setDraft, completeSave, setError, addToast } = useStore()
   const [replacing, setReplacing] = useState(null)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
@@ -65,11 +65,11 @@ export default function Draft() {
 
   async function save() {
     if (!draft.tracks.length || !draft.playlist_name.trim()) return
+    const path = window.location.pathname
     setBusy(true)
     try {
       const playlist = await api.createPlaylist(draft.tracks.map((track) => track.id), draft.playlist_name.trim())
-      setPlaylist({ ...draft, ...playlist, playlist_name: draft.playlist_name.trim(), total_matched: draft.tracks.length })
-      navigate('/finished')
+      if (completeSave(draftVersion, draft, playlist) && window.location.pathname === path) navigate('/finished')
     } catch (error) {
       setError(error.message)
     } finally {
@@ -84,7 +84,7 @@ export default function Draft() {
       <label className="mt-8 block text-body-sm font-medium text-text-1" htmlFor="draft-name">Playlist name</label>
       <input id="draft-name" value={draft.playlist_name} maxLength={200} onChange={(event) => setDraft({ ...draft, playlist_name: event.target.value })} className="mt-2 w-full rounded-md border border-line bg-surface-2 px-4 py-3 text-body text-text-1" />
       {matches && <p className="mt-4 text-body-sm text-text-2">{matchHeadline(matches)}. Matching results describe the original suggestions.</p>}
-      {matches?.missing.length > 0 && <AiRecovery draft={draft} />}
+      {matches?.missing.length > 0 && <AiRecovery key={draftVersion} draft={draft} draftVersion={draftVersion} />}
       {draft.unavailableIds?.length > 0 && <p className="mt-4 text-body-sm text-text-3">{draft.unavailableIds.length} indexed tracks were unavailable on Spotify and left out.</p>}
       {draft.targetFeatures && <details className="mt-4 text-body-sm text-text-2"><summary className="cursor-pointer">Your requested targets</summary><p className="mt-2 text-caption text-text-3">Nearest matches are selected across all dimensions; individual tracks may differ. The indexed catalog ends December 18, 2020.</p><ul className="mt-2 space-y-1">{Object.entries(draft.targetFeatures).map(([key, value]) => <li key={key} className="capitalize">{key}: {formatTarget(key, value)}</li>)}</ul></details>}
       {draft.journeyStages && <p className="mt-4 text-body-sm text-text-2">Journey order: {draft.journeyStages.map((stage) => stage.mood).join(' → ')}. Repeated tracks appear only in their first stage.</p>}

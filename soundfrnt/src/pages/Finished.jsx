@@ -20,7 +20,7 @@ const COVERS = [
 
 export default function Finished() {
   const navigate = useNavigate()
-  const { playlist, resetWizard, clearPlaylist, addToast } = useStore()
+  const { playlist, startOver, addToast } = useStore()
 
   if (!playlist) {
     return (
@@ -64,8 +64,7 @@ export default function Finished() {
   }
 
   function createAnother() {
-    resetWizard()
-    clearPlaylist()
+    startOver()
     navigate('/choice')
   }
 
