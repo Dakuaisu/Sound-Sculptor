@@ -61,13 +61,12 @@ const useStore = create(
       completeSave: (version, savedDraft, playlist) => {
         // The save can finish after another draft has been generated.
         if (get().draftVersion !== version) return false
+        const unchanged = get().draft === savedDraft
         set({
           playlist: { ...savedDraft, ...playlist, playlist_name: savedDraft.playlist_name.trim(), total_matched: savedDraft.tracks.length },
-          draft: null,
-          resumeDraft: false,
-          draftVersion: version + 1,
+          ...(unchanged ? { draft: null, resumeDraft: false, draftVersion: version + 1 } : {}),
         })
-        return true
+        return unchanged
       },
       startOver: () => set((state) => ({
         selectedMoods: [], journeyMode: false, draft: null, resumeDraft: false,

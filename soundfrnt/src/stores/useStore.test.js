@@ -89,3 +89,17 @@ test('a stale save cannot clear a newer draft; a successful save clears the save
   assert.equal(store.getState().playlist, null)
   assert.deepEqual(store.getState().selectedMoods, [])
 })
+
+test('a save preserves edits made to the same draft while the request was pending', async () => {
+  store.getState().startDraft(draft)
+  const { draftVersion, draft: savedDraft } = store.getState()
+  const edited = { ...savedDraft, playlist_name: 'Later edits', tracks: [] }
+  store.getState().setDraft(edited)
+
+  assert.equal(store.getState().completeSave(draftVersion, savedDraft, { playlist_id: 'saved-test' }), false)
+  assert.equal(store.getState().draft, edited)
+  assert.equal(store.getState().playlist.playlist_id, 'saved-test')
+  assert.equal(store.getState().playlist.playlist_name, 'Edited mix')
+  const { default: reloaded } = await import('./useStore.js?after-edited-save')
+  assert.deepEqual(reloaded.getState().draft, edited)
+})

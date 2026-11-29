@@ -69,7 +69,11 @@ export default function Draft() {
     setBusy(true)
     try {
       const playlist = await api.createPlaylist(draft.tracks.map((track) => track.id), draft.playlist_name.trim())
-      if (completeSave(draftVersion, draft, playlist) && window.location.pathname === path) navigate('/finished')
+      const cleared = completeSave(draftVersion, draft, playlist)
+      if (cleared && window.location.pathname === path) navigate('/finished')
+      else if (!cleared && useStore.getState().draftVersion === draftVersion) {
+        addToast({ title: 'Playlist saved', message: 'Your newer edits are still in this draft.' })
+      }
     } catch (error) {
       setError(error.message)
     } finally {
