@@ -27,16 +27,6 @@ export const fadeUp = {
   animate: { opacity: 1, y: 0, transition: { duration: duration.slow, ease: ease.outExpo } },
 }
 
-export const fadeIn = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: duration.slow, ease: ease.outExpo } },
-}
-
-export const scaleIn = {
-  initial: { opacity: 0, scale: 0.96 },
-  animate: { opacity: 1, scale: 1, transition: { duration: duration.slow, ease: ease.outExpo } },
-}
-
 // Stagger container + item (for hero blocks, feature grids, chip groups)
 export const staggerContainer = (stagger = 0.06, delay = 0) => ({
   initial: {},
@@ -54,26 +44,9 @@ export const trackItem = {
   animate: { opacity: 1, x: 0, filter: 'blur(0px)', transition: { duration: duration.reveal, ease: ease.spring } },
 }
 
-// Overlay + panel for modals/sheets
-export const overlayVariants = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: duration.base } },
-  exit: { opacity: 0, transition: { duration: duration.base } },
-}
-
-export const panelVariants = {
-  initial: { opacity: 0, scale: 0.96, y: 12 },
-  animate: { opacity: 1, scale: 1, y: 0, transition: spring.soft },
-  exit: { opacity: 0, scale: 0.97, y: 8, transition: { duration: duration.base, ease: ease.smooth } },
-}
-
 // Toast
 export const toastVariants = {
   initial: { opacity: 0, y: -16, scale: 0.96 },
   animate: { opacity: 1, y: 0, scale: 1, transition: spring.soft },
   exit: { opacity: 0, y: -12, scale: 0.97, transition: { duration: duration.base, ease: ease.smooth } },
 }
-
-// Interaction presets shared by primitives
-export const pressable = { whileTap: { scale: 0.97 }, transition: spring.press }
-export const lift = { whileHover: { y: -4 }, transition: spring.soft }

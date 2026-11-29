@@ -23,11 +23,6 @@
     /* Glass */
     --glass-bg: rgba(37, 28, 47, 0.72);
 
-    /* Dynamic album-art palette (set at runtime on /finished) */
-    --art-bg: #15101b;
-    --art-accent: #a15ef8;
-    --glow-art: 0 0 0 1px var(--art-accent), 0 10px 30px rgba(0, 0, 0, 0.5);
-
     color-scheme: dark;
   }
 
@@ -89,20 +84,10 @@
   .text-gradient {
     @apply bg-grad-headline bg-clip-text text-transparent;
   }
-  .text-gradient-primary {
-    @apply bg-grad-primary bg-clip-text text-transparent;
-  }
   .glass {
     background: var(--glass-bg);
     backdrop-filter: blur(20px) saturate(140%);
     -webkit-backdrop-filter: blur(20px) saturate(140%);
-  }
-  .hide-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  .hide-scrollbar::-webkit-scrollbar {
-    display: none;
   }
   .bg-grid {
     background-image:
