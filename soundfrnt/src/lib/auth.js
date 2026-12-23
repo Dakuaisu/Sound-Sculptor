@@ -21,6 +21,11 @@ export function authDestination(state, location) {
   return null
 }
 
-export function connectMessage(search, bootstrapError) {
-  return CONNECT_MESSAGES.get(new URLSearchParams(search).get('error')) || bootstrapError
+export function bootstrapError({ status, message }) {
+  if (status === 401) return null
+  return status ? message : 'Could not reach Sound Sculptor. Check your connection and reload the page.'
+}
+
+export function connectMessage(search, authError) {
+  return CONNECT_MESSAGES.get(new URLSearchParams(search).get('error')) || authError
 }

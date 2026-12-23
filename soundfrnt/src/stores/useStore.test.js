@@ -1,6 +1,6 @@
 import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { authDestination, connectMessage } from '../lib/auth.js'
+import { authDestination, bootstrapError, connectMessage } from '../lib/auth.js'
 
 function mockStorage(name) {
   const values = new Map()
@@ -178,4 +178,11 @@ test('an older save finishing does not unlock the save of a newer draft', () => 
   assert.equal(store.getState().beginSave(newer), true)
   store.getState().endSave(older)
   assert.equal(store.getState().beginSave(newer), false)
+})
+
+test('startup reports outages and refusals but not a missing session', () => {
+  assert.equal(bootstrapError({ status: 401, message: 'Connect your account.' }), null)
+  assert.equal(bootstrapError({ status: 403, message: 'Not allowlisted.' }), 'Not allowlisted.')
+  assert.equal(bootstrapError({ status: 503, message: 'Try again.' }), 'Try again.')
+  assert.ok(bootstrapError(new TypeError('Failed to fetch')).includes('reload'))
 })
