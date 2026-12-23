@@ -343,3 +343,20 @@ def test_generation_reports_overlong_metadata_without_searching_or_truncating(cl
     assert [song['status'] for song in body['songs']] == ['invalid_metadata', 'matched']
     assert body['songs'][0]['title'] == long_title
     fakes.sp.search.assert_called_once_with(q=_q('Recovered', 'Artist'), type='track', limit=10)
+
+
+def test_slow_searches_stop_before_the_worker_timeout(client, fakes, monkeypatch):
+    clock = SimpleNamespace(now=0)
+    monkeypatch.setattr(ai, 'time', SimpleNamespace(monotonic=lambda: clock.now))
+
+    def slow_search(**_kwargs):
+        clock.now += 25
+        return {'tracks': {'items': [_track('s', 'Song 0', 'Artist')]}}
+
+    fakes.sp.search.side_effect = slow_search
+    fakes.llm_text = _llm(*[(f'Song {i}', 'Artist') for i in range(5)])
+    resp = client.post('/api/ai/generate', json={'prompt': 'x'})
+    assert resp.status_code == 200
+    assert fakes.sp.search.call_count == 3
+    assert [s['status'] for s in resp.get_json()['songs']] == [
+        'matched', 'not_found', 'not_found', 'search_failed', 'search_failed']

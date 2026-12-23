@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import time
 import unicodedata
 
 import requests
@@ -22,6 +23,8 @@ MAX_SONGS = 30
 MAX_METADATA_LEN = 200
 ALTERNATIVES = 5
 SEARCH_LIMIT = 10  # Spotify's maximum for /search
+# Seconds. With the 30 s OpenAI call this must stay under gunicorn's 120 s worker timeout.
+SEARCH_BUDGET = 60
 _CREDIT_SEPARATORS = re.compile(r'\s*(?:,|&|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\sx\s)\s*', re.IGNORECASE)
 _AND = re.compile(r'&|\+|\band\b', re.IGNORECASE)
 
@@ -61,10 +64,12 @@ def _pick_matching_track(items: list[dict], title: str, artist: str) -> dict | N
 def _match_songs(sp, songs: list[dict]) -> list[dict]:
     """Look up each song and report its match, search failure, or invalid metadata.
 
-    After a 429 the remaining songs are reported as search_failed without searching.
+    After a 429, or once SEARCH_BUDGET is spent, the remaining songs are reported
+    as search_failed without searching.
     """
     results = []
     rate_limited = False
+    deadline = time.monotonic() + SEARCH_BUDGET
     for song in songs:
         title, artist = song.get('title', '').strip(), song.get('artist', '').strip()
         entry = {'title': title, 'artist': artist, 'status': 'not_found', 'track': None}
@@ -74,7 +79,7 @@ def _match_songs(sp, songs: list[dict]) -> list[dict]:
         if len(title) > MAX_METADATA_LEN or len(artist) > MAX_METADATA_LEN:
             entry['status'] = 'invalid_metadata'
             continue
-        if rate_limited:
+        if rate_limited or time.monotonic() >= deadline:
             entry['status'] = 'search_failed'
             continue
         try:
