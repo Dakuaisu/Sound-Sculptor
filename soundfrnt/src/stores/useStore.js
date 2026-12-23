@@ -63,6 +63,14 @@ const useStore = create(
       startDraft: (draft) => set((state) => ({ draft, resumeDraft: false, draftVersion: state.draftVersion + 1 })),
       setDraft: (draft) => set({ draft }),
       playlist: null,
+      // Kept here, not in the page, so leaving and returning mid-save cannot start a second one.
+      savingVersion: null,
+      beginSave: (version) => {
+        if (get().savingVersion === version) return false
+        set({ savingVersion: version })
+        return true
+      },
+      endSave: (version) => set((state) => (state.savingVersion === version ? { savingVersion: null } : {})),
       completeSave: (version, savedDraft, playlist) => {
         // The save can finish after another draft has been generated.
         if (get().draftVersion !== version) return false

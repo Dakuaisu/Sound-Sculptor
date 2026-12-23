@@ -13,11 +13,11 @@ import useStore from '@/stores/useStore'
 
 export default function Draft() {
   const navigate = useNavigate()
-  const { draft, draftVersion, setDraft, completeSave, setError, addToast } = useStore()
+  const { draft, draftVersion, savingVersion, setDraft, beginSave, endSave, completeSave, setError, addToast } = useStore()
   const [replacing, setReplacing] = useState(null)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
-  const [busy, setBusy] = useState(false)
+  const [searching, setSearching] = useState(false)
   const [swapping, setSwapping] = useState(null)
   const activeSwap = swapping?.version === draftVersion ? swapping : null
 
@@ -33,14 +33,14 @@ export default function Draft() {
   async function search(event) {
     event.preventDefault()
     if (!query.trim()) return
-    setBusy(true)
+    setSearching(true)
     try {
       const response = await api.searchTracks(query)
       if (useStore.getState().draftVersion === draftVersion) setResults(response.tracks)
     } catch (error) {
       if (useStore.getState().draftVersion === draftVersion) setError(error.message)
     } finally {
-      setBusy(false)
+      setSearching(false)
     }
   }
 
@@ -73,9 +73,8 @@ export default function Draft() {
   }
 
   async function save() {
-    if (!draft.tracks.length || !draft.playlist_name.trim()) return
+    if (!draft.tracks.length || !draft.playlist_name.trim() || !beginSave(draftVersion)) return
     const path = window.location.pathname
-    setBusy(true)
     try {
       const playlist = await api.createPlaylist(draft.tracks.map((track) => track.id), draft.playlist_name.trim())
       const cleared = completeSave(draftVersion, draft, playlist)
@@ -86,7 +85,7 @@ export default function Draft() {
     } catch (error) {
       if (useStore.getState().draftVersion === draftVersion) setError(error.message)
     } finally {
-      setBusy(false)
+      endSave(draftVersion)
     }
   }
 
@@ -114,7 +113,7 @@ export default function Draft() {
                 <Button size="sm" variant="ghost" onClick={() => updateTracks(removeTrack(draft.tracks, track.id))} aria-label={`Remove ${track.name}`}><Trash2 className="h-4 w-4" /></Button>
               </div>
               {replacing === track.id && <div className="mt-4">
-                <form onSubmit={search} className="flex gap-2"><input aria-label={`Search replacement for ${track.name}`} value={query} maxLength={200} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 py-2 text-body-sm text-text-1" /><Button size="sm" type="submit" loading={busy}><Search className="h-4 w-4" /> Search</Button></form>
+                <form onSubmit={search} className="flex gap-2"><input aria-label={`Search replacement for ${track.name}`} value={query} maxLength={200} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 py-2 text-body-sm text-text-1" /><Button size="sm" type="submit" loading={searching}><Search className="h-4 w-4" /> Search</Button></form>
                 <ul className="mt-2 space-y-2">{results.map((result) => <li key={result.id}><Button className="h-auto max-w-full whitespace-normal break-words py-2 text-left" size="sm" variant="ghost" disabled={draft.tracks.some((item) => item.id === result.id)} onClick={() => { updateTracks(replaceTrack(draft.tracks, track.id, result)); setReplacing(null) }}>{result.name} · {result.artist}</Button></li>)}</ul>
                 <Button size="sm" variant="ghost" onClick={() => setReplacing(null)}>Cancel replacement</Button>
               </div>}
@@ -122,7 +121,7 @@ export default function Draft() {
           ))}
         </ol>
       </Card>
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-3"><Button variant="ghost" onClick={() => navigate(draft.source === 'ai' ? '/create/ai' : '/create/mood')}>Back</Button>{draft.source === 'manual' && <Button variant="secondary" onClick={() => navigate('/create/sliders')}>Fine-tune this mix</Button>}</div><Button onClick={save} loading={busy} disabled={!draft.tracks.length || !draft.playlist_name.trim()}>Save playlist to Spotify</Button></div>
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-3"><Button variant="ghost" onClick={() => navigate(draft.source === 'ai' ? '/create/ai' : '/create/mood')}>Back</Button>{draft.source === 'manual' && <Button variant="secondary" onClick={() => navigate('/create/sliders')}>Fine-tune this mix</Button>}</div><Button onClick={save} loading={savingVersion === draftVersion} disabled={!draft.tracks.length || !draft.playlist_name.trim()}>Save playlist to Spotify</Button></div>
     </div>
   )
 }

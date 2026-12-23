@@ -159,3 +159,23 @@ test('a successful response from an earlier account is discarded after logout', 
   await assert.rejects(request, { name: 'AbortError' })
   assert.equal(store.getState().draft, null)
 })
+
+test('a draft cannot be saved twice at once, but can be saved again afterwards', () => {
+  store.getState().startDraft(draft)
+  const { draftVersion } = store.getState()
+  assert.equal(store.getState().beginSave(draftVersion), true)
+  assert.equal(store.getState().beginSave(draftVersion), false)
+  store.getState().endSave(draftVersion)
+  assert.equal(store.getState().beginSave(draftVersion), true)
+})
+
+test('an older save finishing does not unlock the save of a newer draft', () => {
+  store.getState().startDraft(draft)
+  const older = store.getState().draftVersion
+  store.getState().beginSave(older)
+  store.getState().startDraft(draft)
+  const newer = store.getState().draftVersion
+  assert.equal(store.getState().beginSave(newer), true)
+  store.getState().endSave(older)
+  assert.equal(store.getState().beginSave(newer), false)
+})
