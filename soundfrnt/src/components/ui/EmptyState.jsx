@@ -1,28 +1,13 @@
-import { motion } from 'framer-motion'
-import { cn } from '@/lib/cn'
-import { fadeUp } from '@/lib/motion'
+import Landscape from '@/components/Landscape'
+import { SCENES } from '@/lib/scenes'
 
-/**
- * Empty / not-found state with an icon, copy, and an optional action.
- * @param {object} props
- * @param {React.ComponentType<any>} props.icon - a lucide icon component
- */
-export default function EmptyState({ icon: Icon, title, description, action, className }) {
+export default function EmptyState({ title, description, action, mood = 'Calm' }) {
   return (
-    <motion.div
-      variants={fadeUp}
-      initial="initial"
-      animate="animate"
-      className={cn('mx-auto flex max-w-md flex-col items-center px-6 py-16 text-center', className)}
-    >
-      {Icon && (
-        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-xl border border-line bg-surface-2 text-text-3">
-          <Icon className="h-7 w-7" aria-hidden="true" />
-        </div>
-      )}
-      <h3 className="mb-2 text-h3 text-text-1">{title}</h3>
-      {description && <p className="mb-6 text-body-sm text-text-3">{description}</p>}
-      {action}
-    </motion.div>
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-5 py-16 text-center">
+      <div className="mb-8 aspect-[16/9] w-full overflow-hidden rounded-xl"><Landscape scene={SCENES[mood]} /></div>
+      <h1 className="text-h2 text-text-1">{title}</h1>
+      {description && <p className="mt-3 text-body text-text-2">{description}</p>}
+      {action && <div className="mt-7">{action}</div>}
+    </div>
   )
 }

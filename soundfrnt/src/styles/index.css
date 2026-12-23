@@ -2,28 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ============================================================
-   SOUND SCULPTOR — base layer (design tokens live in tailwind.config.js;
-   runtime-dynamic + motion vars live here)
-   ============================================================ */
 @layer base {
   :root {
-    /* Motion (readable by CSS + JS) */
-    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-    --dur-1: 120ms;
-    --dur-2: 200ms;
-    --dur-3: 320ms;
-    --dur-4: 520ms;
-
-    /* Focus */
-    --focus-ring-color: #a15ef8;
-
-    /* Glass */
-    --glass-bg: rgba(37, 28, 47, 0.72);
-
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   html {
@@ -32,72 +13,63 @@
   }
 
   body {
-    @apply bg-bg font-sans text-text-2 antialiased;
+    @apply bg-bg font-sans text-body text-text-2 antialiased;
     text-rendering: optimizeLegibility;
-    min-height: 100vh;
   }
 
   h1, h2, h3, h4 {
-    @apply text-text-1;
     text-wrap: balance;
   }
 
+  p {
+    text-wrap: pretty;
+  }
+
   ::selection {
-    background: rgba(161, 94, 248, 0.35);
-    color: #f2effa;
+    background: #bfdcd0;
+    color: #172c2b;
   }
 
-  /* Visible, branded focus ring; replaces the old global outline:none */
   :focus-visible {
-    outline: 2px solid var(--focus-ring-color);
-    outline-offset: 2px;
-    border-radius: 6px;
+    outline: 3px solid #23635c;
+    outline-offset: 3px;
   }
 
-  /* Tabular numerals for counts */
   .tnum {
-    font-feature-settings: 'tnum' 1;
+    font-variant-numeric: tabular-nums;
   }
+}
 
-  /* Scrollbar */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+@layer components {
+  .field {
+    @apply w-full rounded-md border border-line-strong bg-surface-1 px-4 py-3 text-body text-text-1 placeholder:text-text-3;
   }
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.26);
-    background-clip: content-box;
+  .field:focus-visible {
+    outline-offset: 0;
   }
 }
 
 @layer utilities {
-  .text-gradient {
-    @apply bg-grad-headline bg-clip-text text-transparent;
-  }
   .glass {
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    background: rgba(250, 251, 248, 0.82);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
   }
-  .bg-grid {
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
-    background-size: 56px 56px;
+  /* White focus ring for controls that sit on artwork. */
+  .on-art :focus-visible {
+    outline-color: #fff;
+    box-shadow: 0 0 0 6px rgba(23, 44, 43, 0.75);
   }
 }
 
-/* Respect reduced motion globally */
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: #fafbf8;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -107,4 +79,42 @@
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Native range input: the browser keeps the thumb, keyboard and touch behaviour. */
+.range {
+  --fill: calc(13px + (100% - 26px) * var(--value));
+  @apply block h-11 w-full cursor-pointer appearance-none rounded-pill bg-transparent;
+}
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 6px;
+  background: linear-gradient(to right, #23635c var(--fill), #cfd9d1 var(--fill));
+}
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid #7c8d88;
+  box-shadow: 0 2px 6px rgba(23, 44, 43, 0.2);
+}
+.range::-moz-range-track {
+  height: 6px;
+  border-radius: 6px;
+  background: #cfd9d1;
+}
+.range::-moz-range-progress {
+  height: 6px;
+  border-radius: 6px;
+  background: #23635c;
+}
+.range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid #7c8d88;
 }

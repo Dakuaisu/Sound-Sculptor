@@ -1,62 +1,73 @@
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react'
+import { ArrowUp, ArrowDown } from 'lucide-react'
 import WizardShell from '@/components/layout/WizardShell'
 import Button from '@/components/ui/Button'
-import Chip from '@/components/ui/Chip'
+import MoodTile from '@/components/ui/MoodTile'
+import Segmented from '@/components/ui/Segmented'
 import { GenerationLoader } from '@/components/ui/Loader'
 import useManualGeneration from '@/hooks/useManualGeneration'
 import { createMoodSettings } from '@/lib/manualGeneration'
+import { SCENES, sceneForMoods } from '@/lib/scenes'
 import useStore from '@/stores/useStore'
 
-const MOODS = [
-  { label: 'Happy', icon: '😊' },
-  { label: 'Sad', icon: '😔' },
-  { label: 'Excited', icon: '⚡' },
-  { label: 'Calm', icon: '🌿' },
-  { label: 'Energetic', icon: '🔥' },
-  { label: 'Reflective', icon: '🌙' },
-]
-
-const STAGES = ['Reading your moods…', 'Searching the index…', 'Selecting tracks…', 'Preparing your preview…']
+const APPROACHES = [{ value: 'blend', label: 'Blend moods' }, { value: 'journey', label: 'Ordered journey' }]
 
 export default function MoodStep() {
   const navigate = useNavigate()
   const { selectedMoods, toggleMood, journeyMode, setJourneyMode, moveMood } = useStore()
   const { generate, submitting } = useManualGeneration()
 
-  if (submitting) return <GenerationLoader title="Preparing your preview" stages={STAGES} />
+  if (submitting) {
+    return (
+      <GenerationLoader
+        title="Building your preview…"
+        message={selectedMoods.length ? `Finding songs for ${selectedMoods.join(journeyMode ? ', then ' : ' and ')}.` : 'Finding songs for a balanced mix.'}
+        scene={sceneForMoods(selectedMoods)}
+      />
+    )
+  }
 
   return (
     <WizardShell
       step={0}
       title="How are you feeling?"
-      subtitle="Pick the moods that fit, or leave them blank for a balanced mix. You can fine-tune after your preview."
+      subtitle="Pick the moods that fit, or leave them blank for a balanced mix."
       footer={
         <>
-          <Button variant="ghost" onClick={() => navigate('/choice')}>
-            <ArrowLeft className="h-4 w-4" /> Back
-          </Button>
-          <Button disabled={journeyMode && selectedMoods.length < 2} onClick={() => generate(createMoodSettings(selectedMoods, journeyMode))}>
-            Preview playlist <ArrowRight className="h-4 w-4" />
-          </Button>
+          <Button variant="ghost" onClick={() => navigate('/choice')}>Back</Button>
+          <Button disabled={journeyMode && selectedMoods.length < 2} onClick={() => generate(createMoodSettings(selectedMoods, journeyMode))}>Preview playlist</Button>
         </>
       }
     >
-      <fieldset className="mb-6 space-y-2"><legend className="text-body-sm font-medium text-text-1">Mood approach</legend><label className="flex items-center gap-2 text-body-sm text-text-2"><input type="radio" name="mood-mode" checked={!journeyMode} onChange={() => setJourneyMode(false)} /> Blend moods</label><label className="flex items-center gap-2 text-body-sm text-text-2"><input type="radio" name="mood-mode" checked={journeyMode} onChange={() => setJourneyMode(true)} /> Ordered mood journey</label></fieldset>
-      <div className="flex flex-wrap gap-3">
-        {MOODS.map((m) => (
-          <Chip
-            key={m.label}
-            icon={m.icon}
-            selected={selectedMoods.includes(m.label)}
-            onClick={() => toggleMood(m.label)}
-            className="px-5 py-3 text-body"
-          >
-            {m.label}
-          </Chip>
+      <Segmented
+        legend="Mood approach"
+        hideLegend
+        options={APPROACHES}
+        value={journeyMode ? 'journey' : 'blend'}
+        onChange={(value) => setJourneyMode(value === 'journey')}
+        className="max-w-sm"
+      />
+      <div role="group" aria-label="Moods" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        {Object.keys(SCENES).map((mood) => (
+          <MoodTile key={mood} mood={mood} selected={selectedMoods.includes(mood)} onToggle={() => toggleMood(mood)} />
         ))}
       </div>
-      {journeyMode && <div className="mt-8"><h2 className="text-h3 text-text-1">Journey order</h2><p className="mt-2 text-body-sm text-text-3">Choose at least two moods, then arrange the stages in playback order.</p><ol className="mt-4 space-y-2">{selectedMoods.map((mood, index) => <li key={mood} className="flex items-center gap-3 rounded-md border border-line bg-surface-1 p-3"><span className="tnum text-caption text-text-3">{index + 1}</span><span className="flex-1 text-body-sm text-text-1">{mood}</span><Button size="sm" variant="ghost" disabled={index === 0} onClick={() => moveMood(index, -1)} aria-label={`Move ${mood} up`}><ArrowUp className="h-4 w-4" /></Button><Button size="sm" variant="ghost" disabled={index === selectedMoods.length - 1} onClick={() => moveMood(index, 1)} aria-label={`Move ${mood} down`}><ArrowDown className="h-4 w-4" /></Button></li>)}</ol></div>}
+      {journeyMode && (
+        <section className="mt-10">
+          <h2 className="text-h3 text-text-1">Journey order</h2>
+          <p className="mt-1 text-body text-text-2">Choose at least two moods, then put them in playback order.</p>
+          <ol className="mt-4 divide-y divide-line rounded-lg bg-surface-1 px-4 shadow-e2 empty:hidden">
+            {selectedMoods.map((mood, index) => (
+              <li key={mood} className="flex items-center gap-3 py-2.5">
+                <span className="tnum w-5 text-body-sm text-text-3">{index + 1}</span>
+                <span className="flex-1 text-body font-medium text-text-1">{mood}</span>
+                <Button size="sm" variant="ghost" className="w-11 px-0" disabled={index === 0} onClick={() => moveMood(index, -1)} aria-label={`Move ${mood} up`}><ArrowUp className="h-4 w-4" /></Button>
+                <Button size="sm" variant="ghost" className="w-11 px-0" disabled={index === selectedMoods.length - 1} onClick={() => moveMood(index, 1)} aria-label={`Move ${mood} down`}><ArrowDown className="h-4 w-4" /></Button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </WizardShell>
   )
 }

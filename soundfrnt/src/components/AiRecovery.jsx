@@ -44,16 +44,17 @@ export default function AiRecovery({ draft, draftVersion }) {
   }
 
   return (
-    <div className="mt-3 space-y-4" aria-live="polite">
+    <section className="mt-10" aria-label="Songs that weren’t added" aria-live="polite">
+      <h2 className="mb-3 text-h3 text-text-1">Not in your draft</h2>
       {batch.length > 0 && (
         <Button size="sm" variant="secondary" loading={pending === 'retry'} disabled={pending !== null} onClick={retryFailedSearches}>
           {batch.length === 1 ? 'Retry search' : `Retry all failed searches (${batch.length})`}
         </Button>
       )}
       {draft.songs.map((song, index) => song.status !== 'matched' && (
-        <div key={`${song.title}-${index}`} className="rounded-md border border-line bg-surface-1 p-3">
-          <p className="break-words text-body-sm text-text-2">{song.title} · {song.artist}</p>
-          <p className="mt-1 text-caption text-text-3">
+        <div key={`${song.title}-${index}`} className="mt-3 rounded-lg bg-surface-1 p-4 shadow-e2">
+          <p className="break-words text-body font-medium text-text-1">{song.title} · {song.artist}</p>
+          <p className="mt-1 text-body-sm text-text-3">
             {song.status === 'invalid_metadata' || hasOverlongMetadata(song)
               ? 'The title or artist exceeds 200 characters. Generate a new draft or search for a replacement.'
               : song.status === 'search_failed' ? 'Spotify search failed temporarily.' : 'Not found on Spotify.'}
@@ -66,12 +67,12 @@ export default function AiRecovery({ draft, draftVersion }) {
           )}
           {choices?.index === index && (
             <div className="mt-3">
-              <p className="text-caption text-text-3">Choose an alternative to add it; none is added automatically.</p>
-              {choices.tracks.length === 0 && <p className="mt-2 text-caption text-text-3">No alternatives were matched. Try again later.</p>}
+              <p className="text-body-sm text-text-3">Choose an alternative to add it; none is added automatically.</p>
+              {choices.tracks.length === 0 && <p className="mt-2 text-body-sm text-text-3">No alternatives were matched. Try again later.</p>}
               <ul className="mt-2 space-y-2">
                 {choices.tracks.map((track) => (
                   <li key={track.id}>
-                    <Button className="h-auto max-w-full whitespace-normal py-2 text-left" size="sm" variant="ghost" disabled={draft.tracks.some((item) => item.id === track.id)} onClick={() => chooseAlternative(index, track)}>
+                    <Button className="w-full justify-start whitespace-normal rounded-sm py-2 text-left" size="sm" variant="ghost" disabled={draft.tracks.some((item) => item.id === track.id)} onClick={() => chooseAlternative(index, track)}>
                       Add {track.name} · {track.artist}
                     </Button>
                   </li>
@@ -81,6 +82,6 @@ export default function AiRecovery({ draft, draftVersion }) {
           )}
         </div>
       ))}
-    </div>
+    </section>
   )
 }

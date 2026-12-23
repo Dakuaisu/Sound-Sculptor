@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import Logo from '@/components/brand/Logo'
 
 function GithubGlyph({ className }) {
   return (
@@ -9,46 +8,19 @@ function GithubGlyph({ className }) {
   )
 }
 
+const LINKS = [['/', 'Home'], ['/demo', 'Demo'], ['/about', 'About'], ['/connect', 'Connect']]
+
 export default function Footer() {
   return (
-    <footer className="mt-auto border-t border-line">
-      <div className="mx-auto flex max-w-content flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-start md:justify-between">
-        <div className="max-w-sm">
-          <Logo />
-          <p className="mt-4 text-body-sm text-text-3">
-            Shape the sound of how you feel. Review a playlist draft from a prompt or moods,
-            then choose when to save it to Spotify.
-          </p>
-        </div>
-
-        <nav className="flex gap-12">
-          <div className="flex flex-col gap-3">
-            <span className="text-overline uppercase text-text-3">Product</span>
-            <Link to="/" className="text-body-sm text-text-2 transition-colors hover:text-text-1">
-              Home
-            </Link>
-            <Link to="/connect" className="text-body-sm text-text-2 transition-colors hover:text-text-1">
-              Connect
-            </Link>
-            <Link to="/about" className="text-body-sm text-text-2 transition-colors hover:text-text-1">
-              About
-            </Link>
-          </div>
-        </nav>
-      </div>
-
-      <div className="border-t border-line">
-        <div className="mx-auto flex max-w-content flex-col items-center justify-between gap-3 px-4 py-5 text-caption text-text-3 sm:flex-row sm:px-6">
-          <p>© {new Date().getFullYear()} Sound Sculptor. Not affiliated with Spotify.</p>
-          <a
-            href="https://github.com/Dakuaisu"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 transition-colors hover:text-text-1"
-          >
+    <footer className="border-t border-line">
+      <div className="mx-auto flex max-w-content flex-col gap-5 px-5 py-8 text-caption text-text-3 sm:px-6 md:flex-row md:items-center md:justify-between">
+        <p>© {new Date().getFullYear()} Sound Sculptor. Not affiliated with Spotify.</p>
+        <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {LINKS.map(([to, label]) => <Link key={to} to={to} className="py-1.5 hover:text-text-1">{label}</Link>)}
+          <a href="https://github.com/Dakuaisu/Sound-Sculptor" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 py-1.5 hover:text-text-1">
             <GithubGlyph className="h-4 w-4" /> GitHub
           </a>
-        </div>
+        </nav>
       </div>
     </footer>
   )

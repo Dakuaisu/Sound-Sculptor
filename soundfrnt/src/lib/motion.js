@@ -1,52 +1,28 @@
-// Centralized motion tokens + reusable Framer Motion variants.
-// Inspired by Linear/Raycast spring physics and Apple's restraint.
+// Motion tokens and Framer Motion variants; see DESIGN.md "Motion".
 
-export const ease = {
-  spring: [0.22, 1, 0.36, 1], // brand: press, step, carve-reveal
-  outExpo: [0.16, 1, 0.3, 1], // utilitarian
-  smooth: [0.65, 0, 0.35, 1], // gentle flow
-}
+const soft = [0.2, 0.7, 0.2, 1]
 
-export const duration = { fast: 0.12, base: 0.2, slow: 0.32, reveal: 0.52 }
-
-export const spring = {
-  soft: { type: 'spring', stiffness: 260, damping: 28, mass: 0.9 },
-  snappy: { type: 'spring', stiffness: 420, damping: 32 },
-  press: { type: 'spring', stiffness: 600, damping: 30 },
-}
-
-// Page-level route transition (used with AnimatePresence in App)
 export const pageVariants = {
-  initial: { opacity: 0, y: 10, filter: 'blur(6px)' },
-  animate: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: duration.slow, ease: ease.outExpo } },
-  exit: { opacity: 0, y: -8, filter: 'blur(6px)', transition: { duration: duration.base, ease: ease.smooth } },
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: 0.3, ease: soft } },
+  exit: { opacity: 0, transition: { duration: 0.12 } },
 }
 
 export const fadeUp = {
-  initial: { opacity: 0, y: 16 },
-  animate: { opacity: 1, y: 0, transition: { duration: duration.slow, ease: ease.outExpo } },
-}
-
-// Stagger container + item (for hero blocks, feature grids, chip groups)
-export const staggerContainer = (stagger = 0.06, delay = 0) => ({
-  initial: {},
-  animate: { transition: { staggerChildren: stagger, delayChildren: delay } },
-})
-
-export const staggerItem = {
   initial: { opacity: 0, y: 14 },
-  animate: { opacity: 1, y: 0, transition: { duration: duration.slow, ease: ease.outExpo } },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.42, ease: soft } },
 }
 
-// Track row reveal (results "carve-in")
-export const trackItem = {
-  initial: { opacity: 0, x: -16, filter: 'blur(4px)' },
-  animate: { opacity: 1, x: 0, filter: 'blur(0px)', transition: { duration: duration.reveal, ease: ease.spring } },
+export const stagger = {
+  initial: {},
+  animate: { transition: { staggerChildren: 0.06 } },
 }
 
-// Toast
 export const toastVariants = {
-  initial: { opacity: 0, y: -16, scale: 0.96 },
-  animate: { opacity: 1, y: 0, scale: 1, transition: spring.soft },
-  exit: { opacity: 0, y: -12, scale: 0.97, transition: { duration: duration.base, ease: ease.smooth } },
+  initial: { opacity: 0, y: -12 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.2, ease: soft } },
+  exit: { opacity: 0, y: -8, transition: { duration: 0.12 } },
 }
+
+/** Props for a block that rises in once when it scrolls into view. */
+export const reveal = { variants: fadeUp, initial: 'initial', whileInView: 'animate', viewport: { once: true, margin: '-80px' } }

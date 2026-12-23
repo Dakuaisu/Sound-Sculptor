@@ -1,27 +1,19 @@
-import { motion } from 'framer-motion'
 import Stepper from '@/components/ui/Stepper'
-import { fadeUp } from '@/lib/motion'
+import { cn } from '@/lib/cn'
 
-const WIZARD_STEPS = [
-  { key: 'mood', label: 'Mood' },
-  { key: 'preview', label: 'Preview' },
-  { key: 'tune', label: 'Fine-tune (optional)' },
-]
+const STEPS = ['Mood', 'Preview', 'Fine-tune (optional)']
 
-/**
- * Shared chrome for the "Sculpt it" wizard:
- * a progress stepper, animated header, content, and a footer action row.
- */
-export default function WizardShell({ step, title, subtitle, children, footer }) {
+/** Shared frame for the mood path: progress, heading, content and a sticky action bar. */
+export default function WizardShell({ step, title, subtitle, children, footer, wide = false }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-10 sm:py-14">
-      <Stepper steps={WIZARD_STEPS} current={step} className="mb-10" />
-      <motion.div variants={fadeUp} initial="initial" animate="animate" className="flex flex-1 flex-col">
-        <h1 className="text-h1 text-text-1">{title}</h1>
-        {subtitle && <p className="mt-2 text-body text-text-3">{subtitle}</p>}
-        <div className="mt-8 flex-1">{children}</div>
-        {footer && <div className="mt-10 flex items-center justify-between gap-3">{footer}</div>}
-      </motion.div>
+    <div className={cn('mx-auto flex w-full flex-1 flex-col px-5 pt-8 sm:px-6 sm:pt-12', wide ? 'max-w-content' : 'max-w-3xl')}>
+      <Stepper steps={STEPS} current={step} />
+      <h1 className="mt-10 text-h1 text-text-1">{title}</h1>
+      {subtitle && <p className="mt-3 max-w-measure text-body-lg text-text-2">{subtitle}</p>}
+      <div className="mt-9 flex-1">{children}</div>
+      <div className="glass sticky bottom-0 z-10 -mx-5 mt-10 flex items-center justify-between gap-3 border-t border-line px-5 py-3.5 sm:mx-0 sm:mb-8 sm:bottom-4 sm:rounded-pill sm:border sm:px-3.5 sm:shadow-e2">
+        {footer}
+      </div>
     </div>
   )
 }

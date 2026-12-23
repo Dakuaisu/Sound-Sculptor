@@ -1,13 +1,13 @@
 import { useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { Check, ShieldCheck, ArrowRight } from 'lucide-react'
+import { Check } from 'lucide-react'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
+import Landscape from '@/components/Landscape'
 import { Loader } from '@/components/ui/Loader'
 import useStore from '@/stores/useStore'
 import { connectMessage } from '@/lib/auth'
-import { fadeUp } from '@/lib/motion'
+import { SCENES } from '@/lib/scenes'
 
 function SpotifyGlyph({ className }) {
   return (
@@ -39,45 +39,27 @@ export default function Connect() {
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center px-4 py-16">
-      <motion.div variants={fadeUp} initial="initial" animate="animate" className="w-full max-w-md">
-        <Card variant="raised" className="overflow-hidden p-0">
-          <div className="relative flex flex-col items-center bg-gradient-to-b from-primary-900/40 to-transparent px-8 pt-10 pb-6 text-center">
-            <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-[#1DB954] text-black shadow-glow-primary">
-              <SpotifyGlyph className="h-9 w-9" />
-            </span>
-            <h1 className="mt-5 text-h2 text-text-1">Connect your Spotify</h1>
-            <p className="mt-2 max-w-xs text-body-sm text-text-3">
-              Link your account so Sound Sculptor can build playlists and save them to your library.
-            </p>
-          </div>
-
-          <div className="px-8 pb-8">
-            {message && <p role="alert" className="mb-5 rounded-md bg-danger-bg p-3 text-body-sm text-text-1">{message}</p>}
-            <ul className="mb-7 space-y-3">
-              {PERMS.map((perm) => (
-                <li key={perm} className="flex items-start gap-3 text-body-sm text-text-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                  {perm}
-                </li>
-              ))}
-            </ul>
-
-            <Button
-              href="/api/connect"
-              variant="primary"
-              size="lg"
-              className="w-full bg-[#1DB954] text-black shadow-none hover:bg-[#1ed760]"
-            >
-              <SpotifyGlyph className="h-5 w-5" /> Connect with Spotify <ArrowRight className="h-4 w-4" />
-            </Button>
-
-            <p className="mt-4 flex items-center justify-center gap-1.5 text-caption text-text-3">
-              <ShieldCheck className="h-3.5 w-3.5" /> You&apos;ll authorize securely on Spotify&apos;s site.
-            </p>
-          </div>
-        </Card>
-      </motion.div>
+    <div className="flex flex-1 items-center justify-center px-5 py-12 sm:px-6 md:py-16">
+      <Card className="w-full max-w-4xl overflow-hidden rounded-xl shadow-e3 md:grid md:grid-cols-2">
+        <div className="h-44 sm:h-56 md:h-auto"><Landscape scene={SCENES.Calm} /></div>
+        <div className="p-7 sm:p-10">
+          <h1 className="text-h2 text-text-1">Connect your Spotify</h1>
+          <p className="mt-3 text-body text-text-2">Your playlists are saved to your own account, and only when you ask.</p>
+          {message && <p role="alert" className="mt-6 rounded-md bg-danger-bg p-4 text-body-sm text-text-1">{message}</p>}
+          <ul className="my-7 space-y-3">
+            {PERMS.map((perm) => (
+              <li key={perm} className="flex items-start gap-3 text-body-sm text-text-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                {perm}
+              </li>
+            ))}
+          </ul>
+          <Button href="/api/connect" size="lg" className="w-full bg-[#1DB954] text-black hover:bg-[#1ed760] active:bg-[#1aa84c]">
+            <SpotifyGlyph className="h-5 w-5" /> Connect with Spotify
+          </Button>
+          <p className="mt-4 text-center text-caption text-text-3">You&apos;ll sign in on Spotify&apos;s site.</p>
+        </div>
+      </Card>
     </div>
   )
 }

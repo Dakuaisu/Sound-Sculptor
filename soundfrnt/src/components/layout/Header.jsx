@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
 import { Menu, X, LogOut } from 'lucide-react'
 import Logo from '@/components/brand/Logo'
 import Button from '@/components/ui/Button'
@@ -10,6 +9,7 @@ import { cn } from '@/lib/cn'
 
 const NAV = [
   { to: '/', label: 'Home' },
+  { to: '/demo', label: 'Demo' },
   { to: '/about', label: 'About' },
 ]
 
@@ -17,15 +17,7 @@ export default function Header() {
   const location = useLocation()
   const navigate = useNavigate()
   const { isAuthenticated, user, logout, setError } = useStore()
-  const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
 
   useEffect(() => setMenuOpen(false), [location.pathname])
 
@@ -42,73 +34,50 @@ export default function Header() {
     }
   }
 
+  const links = isAuthenticated ? [...NAV, { to: '/choice', label: 'Create' }] : NAV
+
   return (
-    <header
-      className={cn(
-        'sticky top-0 z-50 w-full transition-colors duration-320',
-        scrolled ? 'glass border-b border-line' : 'border-b border-transparent'
-      )}
-    >
-      <div className="mx-auto flex h-header max-w-content items-center justify-between px-4 sm:px-6">
-        <Link to="/" aria-label="Sound Sculptor home" className="rounded-md">
-          <Logo />
-        </Link>
+    <header className="glass sticky top-0 z-50 w-full border-b border-line">
+      <div className="mx-auto flex h-header max-w-content items-center justify-between px-5 sm:px-6">
+        <Link to="/" aria-label="Sound Sculptor home" className="flex rounded-sm"><Logo /></Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
-          {NAV.map(({ to, label }) => {
-            const active = location.pathname === to
-            return (
-              <Link
-                key={to}
-                to={to}
-                className={cn(
-                  'relative rounded-md px-3 py-2 text-body-sm font-medium transition-colors',
-                  active ? 'text-text-1' : 'text-text-3 hover:text-text-1'
-                )}
-              >
-                {label}
-                {active && (
-                  <motion.span
-                    layoutId="nav-underline"
-                    className="absolute inset-x-3 -bottom-px h-px bg-primary-500"
-                  />
-                )}
-              </Link>
-            )
-          })}
-
-          <div className="ml-2">
-            {isAuthenticated ? (
-              <div className="flex items-center gap-2 rounded-pill border border-line bg-surface-2 py-1 pl-1 pr-3">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" />
-                ) : (
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-grad-primary text-caption font-bold text-white">
-                    {(user?.display_name || 'U').charAt(0).toUpperCase()}
-                  </span>
-                )}
-                <span className="max-w-[10ch] truncate text-body-sm text-text-2">
-                  {user?.display_name || 'Connected'}
+        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+          {links.map(({ to, label }) => (
+            <Link
+              key={to}
+              to={to}
+              aria-current={location.pathname === to ? 'page' : undefined}
+              className={cn('rounded-pill px-3.5 py-2 text-body-sm transition-colors', location.pathname === to ? 'font-semibold text-text-1' : 'text-text-2 hover:text-text-1')}
+            >
+              {label}
+            </Link>
+          ))}
+          {isAuthenticated ? (
+            <div className="ml-3 flex items-center gap-2 rounded-pill bg-surface-2 py-1 pl-1 pr-1">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="" className="h-8 w-8 rounded-pill object-cover" />
+              ) : (
+                <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-pill bg-primary text-caption font-semibold text-white">
+                  {(user?.display_name || 'U').charAt(0).toUpperCase()}
                 </span>
-                <button
-                  onClick={disconnect}
-                  aria-label="Disconnect Spotify"
-                  title="Disconnect Spotify"
-                  className="ml-1 rounded-full p-1 text-text-3 transition-colors hover:text-text-1"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </div>
-            ) : (
-              <Button size="sm" variant="secondary" onClick={() => navigate('/connect')}>
-                Connect Spotify
-              </Button>
-            )}
-          </div>
+              )}
+              <span className="max-w-[12ch] truncate text-body-sm text-text-1">{user?.display_name || 'Connected'}</span>
+              <button
+                onClick={disconnect}
+                aria-label="Disconnect Spotify"
+                title="Disconnect Spotify"
+                className="flex h-8 w-8 items-center justify-center rounded-pill text-text-3 transition-colors hover:bg-surface-3 hover:text-text-1"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <Button size="sm" className="ml-3 min-h-9" onClick={() => navigate('/connect')}>Connect Spotify</Button>
+          )}
         </nav>
 
         <button
-          className="flex h-10 w-10 items-center justify-center rounded-md text-text-2 hover:bg-white/5 md:hidden"
+          className="-mr-2 flex h-11 w-11 items-center justify-center rounded-pill text-text-1 md:hidden"
           onClick={() => setMenuOpen((o) => !o)}
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={menuOpen}
@@ -117,38 +86,18 @@ export default function Header() {
         </button>
       </div>
 
-      <AnimatePresence>
-        {menuOpen && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            className="overflow-hidden border-t border-line glass md:hidden"
-          >
-            <div className="flex flex-col gap-1 px-4 py-3">
-              {NAV.map(({ to, label }) => (
-                <Link
-                  key={to}
-                  to={to}
-                  className="rounded-md px-3 py-2.5 text-body font-medium text-text-2 hover:bg-white/5 hover:text-text-1"
-                >
-                  {label}
-                </Link>
-              ))}
-              {isAuthenticated ? (
-                <Button className="mt-2" variant="secondary" onClick={disconnect}>
-                  <LogOut className="h-4 w-4" /> Disconnect Spotify
-                </Button>
-              ) : (
-                <Button className="mt-2" onClick={() => navigate('/connect')}>
-                  Connect Spotify
-                </Button>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {menuOpen && (
+        <nav aria-label="Main" className="border-t border-line bg-bg px-5 pb-6 pt-3 md:hidden">
+          {links.map(({ to, label }) => (
+            <Link key={to} to={to} aria-current={location.pathname === to ? 'page' : undefined} className="block py-3 text-h3 text-text-1">{label}</Link>
+          ))}
+          {isAuthenticated ? (
+            <Button className="mt-4 w-full" variant="secondary" onClick={disconnect}><LogOut className="h-4 w-4" /> Disconnect Spotify</Button>
+          ) : (
+            <Button className="mt-4 w-full" onClick={() => navigate('/connect')}>Connect Spotify</Button>
+          )}
+        </nav>
+      )}
     </header>
   )
 }

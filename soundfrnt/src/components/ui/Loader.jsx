@@ -1,74 +1,20 @@
-import { useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import Equalizer from './Equalizer'
-import { cn } from '@/lib/cn'
+import Landscape from '@/components/Landscape'
 
-/** Simple branded full-area loader. */
-export function Loader({ message = 'Loading…', className }) {
+export function Loader({ message = 'Loading…' }) {
   return (
-    <div className={cn('flex min-h-[60vh] flex-col items-center justify-center gap-5', className)}>
-      <Equalizer bars={7} className="h-10 w-16 text-primary-400" />
-      <p className="text-body-sm text-text-3">{message}</p>
+    <div className="flex min-h-[60vh] flex-1 items-center justify-center" role="status">
+      <p className="animate-breathe text-body text-text-2">{message}</p>
     </div>
   )
 }
 
-const DEFAULT_STAGES = [
-  'Reading your vibe…',
-  'Composing the set…',
-  'Searching Spotify…',
-  'Arranging the tracklist…',
-]
-
-/**
- * Cinematic generation loader — turns multi-second latency into a moment.
- * Cycles honest status stages with an indeterminate progress shimmer.
- */
-export function GenerationLoader({ title = 'Sculpting your playlist', stages = DEFAULT_STAGES }) {
-  const [stage, setStage] = useState(0)
-  useEffect(() => {
-    const id = setInterval(() => setStage((s) => (s + 1) % stages.length), 1500)
-    return () => clearInterval(id)
-  }, [stages.length])
-
+/** Shown while a draft is built. It says what is being done, not how far along it is. */
+export function GenerationLoader({ title, message, scene }) {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-        className="relative mb-8 flex h-24 w-24 items-center justify-center rounded-xl bg-grad-primary shadow-glow-primary"
-      >
-        <span className="absolute inset-0 rounded-xl animate-pulse-ring" />
-        <Equalizer bars={5} className="h-10 w-12 text-white" />
-      </motion.div>
-
-      <h2 className="mb-3 text-h2 text-text-1">{title}</h2>
-
-      <div className="mb-6 h-6 overflow-hidden" aria-live="polite">
-        <AnimatePresence mode="wait">
-          <motion.p
-            key={stage}
-            initial={{ y: 14, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -14, opacity: 0 }}
-            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            className="text-body text-text-3"
-          >
-            {stages[stage]}
-          </motion.p>
-        </AnimatePresence>
-      </div>
-
-      <div className="relative h-1.5 w-64 max-w-full overflow-hidden rounded-pill bg-surface-2">
-        <motion.div
-          className="absolute inset-y-0 w-1/2 rounded-pill bg-grad-primary"
-          animate={{ x: ['-100%', '200%'] }}
-          transition={{ duration: 1.4, ease: 'easeInOut', repeat: Infinity }}
-        />
-      </div>
+    <div className="mx-auto flex w-full max-w-measure flex-1 flex-col items-center justify-center px-5 py-14 text-center" role="status">
+      <div className="aspect-[16/10] w-full overflow-hidden rounded-xl shadow-e3"><Landscape scene={scene} /></div>
+      <h1 className="mt-10 animate-breathe text-h2 text-text-1">{title}</h1>
+      <p className="mt-3 line-clamp-3 text-body text-text-2">{message}</p>
     </div>
   )
 }
-
-export default Loader

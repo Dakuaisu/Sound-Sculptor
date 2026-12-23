@@ -1,53 +1,64 @@
 # Sound Sculptor design system
 
-## 1. Atmosphere & identity
+## 1. Idea
 
-A dark, music-studio-inspired interface with violet light, warm accents, and
-raised surfaces. Preserve the existing visual language when adding controls.
+One painted landscape runs through the product and answers to the mix. Everything
+around it stays quiet: pale paper, deep tidal green, large calm type. The restraint is
+borrowed from Apple's marketing pages; no Apple logos, imagery or font files are used.
 
-## 2. Color
+## 2. The landscape
 
-The source of truth is `soundfrnt/tailwind.config.js`: `bg` and `surface-1..3`
-form the surface hierarchy; `primary-50..900` is the violet ramp; `amber`,
-`success`, `warn`, `danger`, and `info` carry accents and status. Use `text-1`,
-`text-2`, `text-3`, and `line` tokens for content and boundaries.
+`lib/scenes.js` holds six recipes (one per mood) made only of numbers and colours, so
+moods and sliders can blend them. `lib/landscape.js` paints a recipe on canvas: sky and
+light, five hazed ridges, mist between them, then a rippled mirror of all of it as water.
+`components/Landscape.jsx` runs it.
 
-## 3. Typography
+- Sliders change it: energy and tempo roughen the water, acousticness grows trees and
+  reeds, instrumentalness thickens mist, loudness raises the mountains, danceability
+  brings flowers.
+- It is decorative (`aria-hidden`). Every value it expresses is also shown as text.
+- It pauses off screen, and is a still picture under reduced motion and in small tiles.
+- Text on artwork sits on the upper sky, in `SCENE_INK`. Small text gets a scrim or a card.
 
-Use Ruda for display and Inter for UI, with the existing `display`, `h1`, `h2`,
-`h3`, `body-lg`, `body`, `body-sm`, `caption`, and `overline` Tailwind scales.
-Use tabular numerals for values and counts.
+## 3. Colour
 
-## 4. Spacing & layout
+Tokens live in `soundfrnt/tailwind.config.js`.
 
-Use Tailwind's spacing scale, predominantly four-pixel increments. Content is
-bounded by `max-w-content` (1200px) and readable forms by `max-w-2xl`. Layouts
-stack on mobile and may use responsive grids at `md` and `lg` breakpoints.
+| Token | Use |
+|---|---|
+| `bg` #F3F5F1, `surface-1..3` | paper, white cards, inset wells |
+| `text-1` #172C2B, `text-2`, `text-3` | headline, body, secondary; all at least 4.5:1 on `bg` |
+| `primary` #23635C | actions, selection and focus only |
+| `line`, `line-strong` | hairlines; `line-strong` where a border identifies a control |
+| `success` `warn` `danger` `info` | status only |
 
-## 5. Components
+## 4. Type
 
-- `Button`: primary, secondary, ghost, outline, destructive, and amber variants;
-  visible focus, disabled and loading states, keyboard activation.
-- `Card`: default, raised, glass and ghost surfaces; optional interactive state.
-- `Chip`: selectable mood/suggestion control with checked state and keyboard focus.
-- `Badge`: default, primary, amber, and success status labels.
-- `FeatureSlider`: native keyboard-operable range with visible value and endpoints.
-- `WizardShell`/`Stepper`: ordered progress, heading, content, and footer actions.
-- `EmptyState`, `Loader`, and `Toaster`: empty, pending, and error feedback.
+System UI first (San Francisco on Apple devices), Inter elsewhere. Headings are weight 600
+with slight negative tracking that eases as they shrink; never heavier. Scale: `display`,
+`h1`, `h2`, `h3`, `body-lg`, `body` (17px), `body-sm`, `caption`, `overline`. Use `.tnum`
+for values. Headlines are 4-8 words; buttons 2-4.
 
-## 6. Motion & interaction
+## 5. Layout
 
-Use the existing motion presets and 120/200/320/520ms timing tokens. Controls
-need focus and disabled feedback; respect the existing reduced-motion stylesheet.
+Full-width chapters, narrow text. `max-w-content` 1120px, forms and lists 640px, gutters
+20/24px, chapters padded 80/128px, grids 16/20px. Radii say what a thing is: `xl` 28px
+artwork and panels, `lg` 20px cards, `md` 14px fields, `pill` actions.
 
-## 7. Depth & surface
+## 6. Components
 
-Use the existing mixed strategy: `line` borders, `surface` tonal steps, `e1..e3`
-inset-plus-drop shadows, and the primary glow. Do not introduce unrelated colors.
+- `Button`: `primary`, `secondary`, `ghost`; `light` and `glass` for artwork. One primary per view.
+- `Segmented`: native radio group for one-of-few choices. `Chip`: toggle for suggestions.
+- `MoodTile`: checkbox with a still scene, name and check mark.
+- `FeatureSlider`: native range, 44px hit area, visible value and end labels.
+- `Card`, `Badge`, `Stepper`, `EmptyState`, `Loader`, `Toaster`, `WizardShell`.
 
-## 8. Accessibility constraints & existing debt
+## 7. Motion
 
-Keep inputs labelled, controls keyboard reachable, focus visible, and mobile
-layouts free of horizontal overflow. Respect reduced motion and provide text for
-status and errors. Existing decorative animation and third-party player behavior
-predate this work; new features must not depend on animation or the player.
+120ms press, 200ms state, 420ms reveal with a 14px rise, 900ms scene cross-fade. Controls
+respond immediately. `MotionConfig reducedMotion="user"` and the stylesheet cover reduced motion.
+
+## 8. Accessibility
+
+Labelled controls, visible focus, 44px touch targets for main actions, no horizontal
+overflow at 375px, status in text. The interface is light only for now.
