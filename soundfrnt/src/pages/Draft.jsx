@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ListMusic, Search, Trash2 } from 'lucide-react'
 import Button from '@/components/ui/Button'
@@ -18,6 +18,7 @@ export default function Draft() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
+  const searchId = useRef(0)
   const [swapping, setSwapping] = useState(null)
   const activeSwap = swapping?.version === draftVersion ? swapping : null
 
@@ -30,17 +31,27 @@ export default function Draft() {
     setDraft({ ...draft, tracks, excludedIds: [...new Set([...(draft.excludedIds || []), ...removed])] })
   }
 
+  function showReplacement(track) {
+    searchId.current += 1
+    setSearching(false)
+    setResults([])
+    setReplacing(track?.id ?? null)
+    if (track) setQuery(`${track.name} ${track.artist}`)
+  }
+
   async function search(event) {
     event.preventDefault()
     if (!query.trim()) return
+    const id = ++searchId.current
+    const isCurrent = () => id === searchId.current && useStore.getState().draftVersion === draftVersion
     setSearching(true)
     try {
       const response = await api.searchTracks(query)
-      if (useStore.getState().draftVersion === draftVersion) setResults(response.tracks)
+      if (isCurrent()) setResults(response.tracks)
     } catch (error) {
-      if (useStore.getState().draftVersion === draftVersion) setError(error.message)
+      if (isCurrent()) setError(error.message)
     } finally {
-      setSearching(false)
+      if (id === searchId.current) setSearching(false)
     }
   }
 
@@ -109,13 +120,13 @@ export default function Draft() {
                 <span className="tnum text-caption text-text-3">{index + 1}</span>
                 <div className="min-w-0 flex-1 basis-3/4 sm:basis-auto"><p className="break-words text-body-sm font-medium text-text-1">{track.name}</p><p className="break-words text-caption text-text-3">{track.artist}{track.stage ? ` · ${track.stage}` : ''}</p></div>
                 {draft.candidates?.some((candidate) => (!track.stage || candidate.stage === track.stage) && !draft.tracks.some((item) => item.id === candidate.id)) && <Button size="sm" variant="secondary" loading={activeSwap?.track === track} disabled={activeSwap !== null} onClick={() => swap(track)} aria-label={`Swap suggestion for ${track.name}`}>Swap</Button>}
-                <Button size="sm" variant="secondary" onClick={() => { setReplacing(track.id); setQuery(`${track.name} ${track.artist}`); setResults([]) }}>Replace <span className="sr-only">{track.name}</span></Button>
+                <Button size="sm" variant="secondary" onClick={() => showReplacement(track)}>Replace <span className="sr-only">{track.name}</span></Button>
                 <Button size="sm" variant="ghost" onClick={() => updateTracks(removeTrack(draft.tracks, track.id))} aria-label={`Remove ${track.name}`}><Trash2 className="h-4 w-4" /></Button>
               </div>
               {replacing === track.id && <div className="mt-4">
                 <form onSubmit={search} className="flex gap-2"><input aria-label={`Search replacement for ${track.name}`} value={query} maxLength={200} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 py-2 text-body-sm text-text-1" /><Button size="sm" type="submit" loading={searching}><Search className="h-4 w-4" /> Search</Button></form>
-                <ul className="mt-2 space-y-2">{results.map((result) => <li key={result.id}><Button className="h-auto max-w-full whitespace-normal break-words py-2 text-left" size="sm" variant="ghost" disabled={draft.tracks.some((item) => item.id === result.id)} onClick={() => { updateTracks(replaceTrack(draft.tracks, track.id, result)); setReplacing(null) }}>{result.name} · {result.artist}</Button></li>)}</ul>
-                <Button size="sm" variant="ghost" onClick={() => setReplacing(null)}>Cancel replacement</Button>
+                <ul className="mt-2 space-y-2">{results.map((result) => <li key={result.id}><Button className="h-auto max-w-full whitespace-normal break-words py-2 text-left" size="sm" variant="ghost" disabled={draft.tracks.some((item) => item.id === result.id)} onClick={() => { updateTracks(replaceTrack(draft.tracks, track.id, result)); showReplacement(null) }}>{result.name} · {result.artist}</Button></li>)}</ul>
+                <Button size="sm" variant="ghost" onClick={() => showReplacement(null)}>Cancel replacement</Button>
               </div>}
             </li>
           ))}
