@@ -360,3 +360,23 @@ def test_slow_searches_stop_before_the_worker_timeout(client, fakes, monkeypatch
     assert fakes.sp.search.call_count == 3
     assert [s['status'] for s in resp.get_json()['songs']] == [
         'matched', 'not_found', 'not_found', 'search_failed', 'search_failed']
+
+
+@pytest.mark.parametrize('listed, matches', [
+    ('Heroes - 2017 Remaster', True),
+    ('Heroes - Remastered 2009', True),
+    ('Heroes (Remastered)', True),
+    ('Heroes (feat. Someone Else)', True),
+    ('Heroes - Live', False),
+    ('Heroes - Live; 2017 Remaster', False),
+    ('Heroes (Someone Remix)', False),
+    ('Heroes (With Me)', False),
+])
+def test_only_labels_for_the_same_recording_are_ignored(listed, matches):
+    hit = _track('h', listed, 'David Bowie')
+    assert bool(ai._pick_matching_track([hit], 'Heroes', 'David Bowie')) is matches
+
+
+def test_an_exact_title_wins_over_an_earlier_remaster():
+    remaster, exact = _track('r', 'Heroes - 2017 Remaster', 'David Bowie'), _track('e', 'Heroes', 'David Bowie')
+    assert ai._pick_matching_track([remaster, exact], 'Heroes', 'David Bowie') is exact

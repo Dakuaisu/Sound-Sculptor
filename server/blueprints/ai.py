@@ -26,6 +26,11 @@ SEARCH_LIMIT = 10  # Spotify's maximum for /search
 # Seconds. With the 30 s OpenAI call this must stay under gunicorn's 120 s worker timeout.
 SEARCH_BUDGET = 60
 _CREDIT_SEPARATORS = re.compile(r'\s*(?:,|&|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\sx\s)\s*', re.IGNORECASE)
+_REMASTER = r'(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+version)?'
+# Spotify title labels that don't change the recording. Live, remix, acoustic etc. must still match exactly.
+_TITLE_LABEL = re.compile(
+    rf'\s*[(\[]\s*(?:feat\.?|ft\.?|featuring)\s[^)\]]*[)\]]|\s*[(\[]\s*{_REMASTER}\s*[)\]]|\s+[-–]\s+{_REMASTER}\s*$',
+    re.IGNORECASE)
 _AND = re.compile(r'&|\+|\band\b', re.IGNORECASE)
 
 
@@ -52,12 +57,13 @@ def _pick_matching_track(items: list[dict], title: str, artist: str) -> dict | N
     *something*, so an unverified hit would silently add an unrelated song.
     """
     wanted = _artist_names(artist or '')
-    wanted_title = _norm(title)
-    for track in items:
-        if wanted_title and _norm(track.get('name', '')) == wanted_title and (
-            wanted & {_norm(a.get('name', '')) for a in track.get('artists', [])}
-        ):
-            return track
+    by_artist = [t for t in items if wanted & {_norm(a.get('name', '')) for a in t.get('artists', [])}]
+    # Prefer the exact title over a remaster or "(feat. ...)" listing of the same song.
+    for form in (_norm, lambda name: _norm(_TITLE_LABEL.sub('', name))):
+        wanted_title = form(title)
+        for track in by_artist:
+            if wanted_title and form(track.get('name', '')) == wanted_title:
+                return track
     return None
 
 
