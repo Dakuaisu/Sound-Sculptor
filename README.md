@@ -5,7 +5,7 @@
 
 Turn a mood, seven audio sliders, or a sentence into a private playlist in your Spotify account.
 
-![Sound Sculptor demo: describing a vibe, getting an AI playlist with its Spotify match results, then sculpting one with the sliders](docs/demo.gif)
+![Sound Sculptor demo: changing the landscape by mood, previewing a mood mix, fine-tuning it with sliders, and saving it](docs/demo.gif)
 
 > The public `/demo` route works without login using a small fictional, distributable
 > sample catalog. It makes no Spotify or OpenAI calls and cannot save or play tracks.
@@ -247,11 +247,11 @@ Sound-Sculptor/
 ├── soundfrnt/               # React SPA
 │   ├── src/
 │   │   ├── App.jsx          # Routes
-│   │   ├── components/      # brand/, layout/, ui/ (component library)
+│   │   ├── components/      # Landscape, brand/, layout/, ui/ (see DESIGN.md)
 │   │   ├── pages/           # Landing, Connect, Choice, wizard steps, Finished
 │   │   ├── stores/          # Zustand state management
 │   │   ├── services/        # API client
-│   │   ├── hooks/, lib/     # auth bootstrap, match summary, motion presets, helpers
+│   │   ├── hooks/, lib/     # auth bootstrap, scene recipes and painter, helpers
 │   │   └── styles/          # Tailwind entry CSS
 │   └── vite.config.js       # Dev proxy + build config
 ├── scripts/build_index.py   # Builds server/knn_index.pkl from tracks_features.csv
@@ -267,31 +267,31 @@ Sound-Sculptor/
 ## Screenshots
 
 **Landing page**
-![Landing page: "Shape the sound of how you feel", with a sample playlist card](docs/screenshots/01-landing.png)
+![Landing page: "Playlists shaped by how you feel" over a painted lake, with a mood switcher](docs/screenshots/01-landing.png)
 
 **About**
-![About page: the three steps, describe or sculpt, find the tracks, find it in Spotify](docs/screenshots/02-about.png)
+![About page: "A feeling is a place to start" above a sunlit meadow](docs/screenshots/02-about.png)
 
 **Connect your Spotify account**
-![Connect page with the permissions requested and a Connect with Spotify button](docs/screenshots/03-connect.png)
+![Connect page with a landscape, the permissions requested and a Connect with Spotify button](docs/screenshots/03-connect.png)
 
 **Choose how to create**
-![Choice page: Describe it (AI) or Sculpt it (sliders)](docs/screenshots/04-choice.png)
+![Choice page: Pick moods or Describe it](docs/screenshots/04-choice.png)
 
 **AI: describe your vibe**
-![AI prompt page with a typed prompt and suggestion chips](docs/screenshots/05-ai-prompt.png)
+![AI prompt page with a typed prompt and suggestions](docs/screenshots/05-ai-prompt.png)
 
 **AI: generating**
-![Loader reading "Sculpting your playlist"](docs/screenshots/06-ai-generating.png)
+![Loading page reading "Building your draft" above the typed prompt](docs/screenshots/06-ai-generating.png)
 
 **AI: finished, with match results**
-![Finished page: "17 of 20 suggested songs found on Spotify", the 3 songs that weren't added and why, and the tracklist](docs/screenshots/07-ai-finished.png)
+![Finished page: the saved playlist, its tracklist, and how many suggestions were found on Spotify](docs/screenshots/07-ai-finished.png)
 
 **Sculpt it: pick moods**
-![Mood step with Calm and Reflective selected](docs/screenshots/08-mood.png)
+![Mood step: six painted scenes with Calm and Reflective selected](docs/screenshots/08-mood.png)
 
 **Sculpt it: fine-tune the sliders**
-![Seven audio sliders with a radar chart and a Match my mood button](docs/screenshots/09-sliders.png)
+![Fine-tune step: audio sliders beside a landscape that changes with them](docs/screenshots/09-sliders.png)
 
 ## License
 
