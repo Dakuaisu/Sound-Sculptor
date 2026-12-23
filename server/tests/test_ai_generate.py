@@ -380,3 +380,12 @@ def test_only_labels_for_the_same_recording_are_ignored(listed, matches):
 def test_an_exact_title_wins_over_an_earlier_remaster():
     remaster, exact = _track('r', 'Heroes - 2017 Remaster', 'David Bowie'), _track('e', 'Heroes', 'David Bowie')
     assert ai._pick_matching_track([remaster, exact], 'Heroes', 'David Bowie') is exact
+
+
+@pytest.mark.parametrize('credited, matches', [
+    (('JAY-Z', 'Kanye West'), True),
+    (('JAY-Z',), False),
+])
+def test_artists_joined_by_and_must_all_be_credited(credited, matches):
+    hit = _track('o', 'Otis', *credited)
+    assert bool(ai._pick_matching_track([hit], 'Otis', 'Jay-Z and Kanye West')) is matches

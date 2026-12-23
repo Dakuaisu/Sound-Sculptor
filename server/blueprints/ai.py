@@ -50,14 +50,22 @@ def _artist_names(artist: str) -> set[str]:
     return {n for n in (_norm(p) for p in parts) if n}
 
 
+def _credits_match(artist: str, track: dict) -> bool:
+    credited = {_norm(a.get('name', '')) for a in track.get('artists', [])}
+    if _artist_names(artist) & credited:
+        return True
+    # "and" is often part of one act's name, so splitting on it requires every part to be credited.
+    parts = {_norm(p) for p in re.split(r'\band\b|,|&', artist, flags=re.IGNORECASE)} - {''}
+    return len(parts) > 1 and parts <= credited
+
+
 def _pick_matching_track(items: list[dict], title: str, artist: str) -> dict | None:
     """Return the first search hit matching the suggested title and credited artist, or None.
 
     The model can name songs that don't exist; Spotify search still returns
     *something*, so an unverified hit would silently add an unrelated song.
     """
-    wanted = _artist_names(artist or '')
-    by_artist = [t for t in items if wanted & {_norm(a.get('name', '')) for a in t.get('artists', [])}]
+    by_artist = [t for t in items if _credits_match(artist or '', t)]
     # Prefer the exact title over a remaster or "(feat. ...)" listing of the same song.
     for form in (_norm, lambda name: _norm(_TITLE_LABEL.sub('', name))):
         wanted_title = form(title)
