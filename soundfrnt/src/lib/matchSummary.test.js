@@ -1,7 +1,7 @@
 // Synthetic fixtures shaped like the /api/ai/generate `songs` field.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { summarizeMatches, matchHeadline, missingToggleLabel } from './matchSummary.js'
+import { summarizeMatches, matchHeadline, missingToggleLabel, unavailableNote } from './matchSummary.js'
 
 const song = (title, status) => ({ title, artist: 'Artist', status, track: status === 'matched' ? { id: title } : null })
 
@@ -25,6 +25,8 @@ test('counts found songs and lists the ones that were not', () => {
 })
 
 test('singular wording', () => {
+  assert.equal(unavailableNote(1), '1 indexed track was unavailable on Spotify and left out.')
+  assert.equal(unavailableNote(2), '2 indexed tracks were unavailable on Spotify and left out.')
   assert.equal(matchHeadline(summarizeMatches([song('a', 'matched')])), '1 of 1 suggested song found on Spotify')
   assert.equal(
     missingToggleLabel(summarizeMatches([song('a', 'matched'), song('b', 'not_found')])),
