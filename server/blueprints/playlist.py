@@ -54,7 +54,7 @@ def predict():
 
     try:
         features = {k: float(data[k]) for k in FEATURE_KEYS}
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         return {'error': f'Invalid feature value: {exc}'}, 400
 
     for key, value in features.items():
