@@ -104,6 +104,7 @@ export default function Landscape({ scene, still = false, fade = true, className
       if (!w || !h || (w === canvas.width && h === canvas.height && current)) return
       canvas.width = w
       canvas.height = h
+      current = null // painted for the old size; while out of view, show() doesn't replace it
       show(latest.current, false)
     }
     const sizes = new ResizeObserver(resize)
