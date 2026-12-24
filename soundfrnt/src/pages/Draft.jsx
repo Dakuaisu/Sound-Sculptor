@@ -7,7 +7,7 @@ import Landscape from '@/components/Landscape'
 import AiRecovery from '@/components/AiRecovery'
 import api from '@/services/api'
 import { isCurrentSwap, nextCandidate, removeTrack, replaceTrack, swapCandidate } from '@/lib/draft'
-import { matchHeadline, summarizeMatches } from '@/lib/matchSummary'
+import { matchHeadline, summarizeMatches, unavailableNote } from '@/lib/matchSummary'
 import { formatTarget } from '@/lib/featureValues'
 import { sceneForPlaylist } from '@/lib/scenes'
 import useStore from '@/stores/useStore'
@@ -129,7 +129,7 @@ export default function Draft() {
         <div className="min-w-0">
           {matches && <p className="mb-4 text-body text-text-2"><span className="font-semibold text-text-1">{matchHeadline(matches)}.</span> This describes the original suggestions.</p>}
           {draft.journeyStages && <p className="mb-4 text-body text-text-2"><span className="font-semibold text-text-1">{draft.journeyStages.map((stage) => stage.mood).join(' → ')}.</span> Repeated songs appear only in their first stage.</p>}
-          {draft.unavailableIds?.length > 0 && <p className="mb-4 text-body-sm text-text-3">{draft.unavailableIds.length} indexed tracks were unavailable on Spotify and left out.</p>}
+          {draft.unavailableIds?.length > 0 && <p className="mb-4 text-body-sm text-text-3">{unavailableNote(draft.unavailableIds.length)}</p>}
 
           {draft.tracks.length === 0 && <p className="text-body text-text-2">No tracks are available in this draft.</p>}
           <ol className="divide-y divide-line border-y border-line empty:hidden">

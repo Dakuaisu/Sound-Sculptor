@@ -17,6 +17,10 @@ export function matchHeadline({ found, total }) {
   return `${found} of ${total} suggested ${total === 1 ? 'song' : 'songs'} found on Spotify`
 }
 
+export function unavailableNote(count) {
+  return `${count === 1 ? '1 indexed track was' : `${count} indexed tracks were`} unavailable on Spotify and left out.`
+}
+
 export function missingToggleLabel({ missing }) {
   const n = missing.length
   return n === 1 ? "1 song wasn't added" : `${n} songs weren't added`
