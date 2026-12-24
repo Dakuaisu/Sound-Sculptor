@@ -109,7 +109,8 @@ cd Sound-Sculptor
 
 # Environment variables
 cp .env.example .env
-# Edit .env with your Spotify and OpenAI credentials
+# Edit .env: add your Spotify and OpenAI credentials, and replace SECRET_KEY with
+# a random value, such as the output of: openssl rand -hex 32
 
 # Backend
 pip install -r server/requirements.txt   # pinned via server/constraints.txt
