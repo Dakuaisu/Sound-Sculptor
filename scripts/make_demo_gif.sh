@@ -22,8 +22,9 @@ mkdir -p "$(dirname "$output")"
 trim=(-ss "$start")
 [[ -n $duration ]] && trim+=(-t "$duration")
 
-palette=$(mktemp -t demo-palette-XXXXXX).png
-trap 'rm -f "$palette"' EXIT
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+palette=$tmp/palette.png
 
 # Two passes: build a palette from the clip itself, then dither against it.
 # Far smaller and cleaner than ffmpeg's default 256-colour GIF palette.
