@@ -11,5 +11,6 @@ test('slider positions map to the actual indexed feature range', () => {
 test('targets display physical units or normalized percentages', () => {
   assert.equal(formatTarget('tempo', 139.476), '139 BPM')
   assert.equal(formatTarget('loudness', -25.8455), '-25.8 dB')
+  assert.equal(formatTarget('loudness', -0.04), '0.0 dB')
   assert.equal(formatTarget('energy', 0.72), '72%')
 })
