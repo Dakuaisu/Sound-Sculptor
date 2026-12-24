@@ -211,7 +211,7 @@ The script warns if the CSV's feature ranges differ from the slider ranges in
 pip install -r server/requirements-dev.txt
 ruff check server scripts                 # backend lint
 python -m pytest server/tests -q          # backend tests
-cd soundfrnt && npm run lint && npm test && npm run build
+(cd soundfrnt && npm run lint && npm test && npm run build)
 ./scripts/docker-smoke.sh                 # needs Docker
 ```
 
