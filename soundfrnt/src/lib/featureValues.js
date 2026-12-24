@@ -4,6 +4,6 @@ export function sliderTarget(position, [min, max]) {
 
 export function formatTarget(key, value) {
   if (key === 'tempo') return `${Math.round(value)} BPM`
-  if (key === 'loudness') return `${value.toFixed(1)} dB`
+  if (key === 'loudness') return `${value.toFixed(1).replace(/^-0\.0$/, '0.0')} dB`
   return `${Math.round(value * 100)}%`
 }
