@@ -121,6 +121,11 @@ def test_predict_rejects_non_finite_values(client, connected):
     assert resp.status_code == 400
 
 
+def test_predict_rejects_a_number_too_large_for_a_float(client, connected):
+    resp = client.post('/api/predict', json={**_VALID_FEATURES, 'tempo': 10 ** 400})
+    assert resp.status_code == 400
+
+
 def test_predict_rejects_out_of_range_values(client, connected):
     for key, bad in [('danceability', 1.5), ('loudness', 8.0), ('tempo', 1000.0)]:
         resp = client.post('/api/predict', json={**_VALID_FEATURES, key: bad})
